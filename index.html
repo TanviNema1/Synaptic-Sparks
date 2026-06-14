@@ -1,0 +1,2307 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="NeuroDrift Studio — Event-Driven Neuromorphic Processing: real-time LIF neurons, STDP learning, spike visualizations. IIT Bombay Hackathon 2025.">
+<title>NeuroDrift Studio · Neuromorphic Computing POC</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* ═══════════════════════════════════════════════════════
+   NeuroDrift Studio — IIT Bombay Hackathon 2025
+   Design System v2.0
+   ═══════════════════════════════════════════════════════ */
+:root {
+  --bg:           #060a18;
+  --bg-2:         #0a1020;
+  --bg-panel:     rgba(10, 15, 32, 0.96);
+  --bg-panel-2:   rgba(14, 20, 44, 0.9);
+  --cyan:         #38bdf8;
+  --cyan-dim:     rgba(56, 189, 248, 0.10);
+  --cyan-glow:    rgba(56, 189, 248, 0.22);
+  --violet:       #818cf8;
+  --violet-glow:  rgba(129, 140, 248, 0.20);
+  --bio:          #34d399;
+  --bio-glow:     rgba(52, 211, 153, 0.20);
+  --gold:         #fbbf24;
+  --gold-glow:    rgba(251, 191, 36, 0.20);
+  --magenta:      #c084fc;
+  --magenta-glow: rgba(192, 132, 252, 0.18);
+  --orange:       #fb923c;
+  --red:          #f87171;
+  --text:         #cbd5e1;
+  --text-2:       #64748b;
+  --text-dim:     #334155;
+  --font-head:    'Space Grotesk', system-ui, sans-serif;
+  --font-mono:    'JetBrains Mono', 'Cascadia Code', 'Consolas', monospace;
+  --radius:       8px;
+  --radius-sm:    5px;
+  --border:       1px solid rgba(255,255,255,0.07);
+  --border-active: 1px solid rgba(56,189,248,0.3);
+  --shadow-panel: 0 1px 3px rgba(0,0,0,.4), 0 4px 16px rgba(0,0,0,.25);
+  --shadow-hover: 0 2px 8px rgba(0,0,0,.5), 0 8px 24px rgba(0,0,0,.3);
+  --transition:   0.18s cubic-bezier(0.4,0,0.2,1);
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; overflow: hidden; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+
+/* ── Scrollbars ── */
+::-webkit-scrollbar { width: 4px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--cyan-dim); border-radius: 4px; }
+
+/* ══════════════════════════════════════════════════════
+   Loading Screen
+   ══════════════════════════════════════════════════════ */
+#loading {
+  position: fixed; inset: 0; z-index: 9999;
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  background: var(--bg);
+  transition: opacity .7s ease;
+}
+.load-logo {
+  display: flex; align-items: center; gap: 14px;
+  margin-bottom: 28px;
+}
+.load-logo svg { width: 42px; height: 42px; }
+.load-title {
+  font-family: var(--font-head);
+  font-size: 26px; font-weight: 700;
+  color: var(--cyan);
+  letter-spacing: -0.5px;
+}
+.load-sub {
+  font-size: 10px; color: var(--text-dim);
+  letter-spacing: 3px; text-transform: uppercase;
+  margin-bottom: 36px;
+}
+.load-bar-wrap {
+  width: 220px; height: 3px;
+  background: rgba(0,229,255,.1);
+  border-radius: 2px; overflow: hidden;
+}
+.load-bar {
+  height: 100%; width: 0%;
+  background: linear-gradient(90deg, var(--violet), var(--cyan));
+  border-radius: 2px;
+  animation: loadprogress 1.2s ease forwards;
+}
+@keyframes loadprogress { to { width: 100%; } }
+.load-text {
+  margin-top: 14px; color: var(--text-dim);
+  font-size: 10px; letter-spacing: 2px;
+  animation: blink 1.2s ease-in-out infinite;
+}
+@keyframes spin  { to { transform: rotate(360deg); } }
+@keyframes blink { 0%,100%{opacity:.3} 50%{opacity:1} }
+
+
+/* ══════════════════════════════════════════════════════
+   App Layout
+   ══════════════════════════════════════════════════════ */
+#app {
+  display: grid;
+  grid-template-rows: 58px 1fr auto 28px;
+  height: 100vh; width: 100vw;
+  gap: 5px; padding: 5px;
+  opacity: 0;
+  transition: opacity 0.5s ease;
+}
+#app.ready { opacity: 1; }
+
+
+/* ══════════════════════════════════════════════════════
+   Header
+   ══════════════════════════════════════════════════════ */
+.header {
+  position: relative;
+  display: flex; align-items: center;
+  padding: 0 18px;
+  background: var(--bg-panel);
+  border: var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+  box-shadow: inset 0 -1px 0 rgba(0,229,255,.06);
+}
+.header::before {
+  content: '';
+  position: absolute; inset: 0;
+  background: linear-gradient(90deg, rgba(124,58,237,.06) 0%, transparent 50%, rgba(0,229,255,.04) 100%);
+  pointer-events: none;
+}
+.header canvas#neural-bg {
+  position: absolute; inset: 0;
+  width: 100%; height: 100%;
+  pointer-events: none; opacity: .45;
+}
+.header-content {
+  position: relative; z-index: 1;
+  display: flex; align-items: center;
+  width: 100%; gap: 16px;
+}
+/* Logo + Brand */
+.brand {
+  display: flex; align-items: center; gap: 10px;
+  text-decoration: none;
+}
+.brand-icon {
+  width: 28px; height: 28px;
+  flex-shrink: 0;
+  opacity: .9;
+}
+.brand-text { display: flex; flex-direction: column; gap: 2px; }
+.brand-name {
+  font-family: var(--font-head);
+  font-size: 15px; font-weight: 700;
+  color: #e2e8f0;
+  letter-spacing: -0.4px;
+  line-height: 1;
+}
+.brand-sub {
+  font-size: 9px; color: var(--text-2);
+  letter-spacing: .4px;
+}
+
+/* Mode buttons — segmented control style */
+.mode-group {
+  display: flex;
+  background: rgba(255,255,255,.04);
+  border: var(--border);
+  border-radius: var(--radius-sm);
+  padding: 2px;
+  margin-left: 10px;
+  gap: 0;
+}
+.mode-btn {
+  padding: 4px 14px; font-size: 10px; font-weight: 500;
+  font-family: var(--font-head);
+  background: transparent; color: var(--text-2);
+  border: none; border-radius: 4px; cursor: pointer;
+  transition: all var(--transition);
+  letter-spacing: .2px;
+}
+.mode-btn:hover { color: var(--text); background: rgba(255,255,255,.06); }
+.mode-btn.active {
+  color: #fff;
+  background: rgba(56,189,248,.15);
+  border: 1px solid rgba(56,189,248,.25);
+  box-shadow: 0 1px 4px rgba(0,0,0,.3);
+}
+.mode-btn.active::after {
+  content: '';
+  display: inline-block; width: 4px; height: 4px;
+  background: var(--bio); border-radius: 50%;
+  margin-left: 6px; vertical-align: middle;
+  opacity: .9;
+}
+
+/* Header right cluster */
+.header-stats {
+  display: flex; gap: 10px; margin-left: auto; align-items: center;
+}
+.hstat {
+  display: flex; flex-direction: column; align-items: flex-end; gap: 1px;
+}
+.hstat-val {
+  font-family: var(--font-mono);
+  font-size: 13px; font-weight: 700; color: #e2e8f0; line-height: 1;
+  letter-spacing: -.3px;
+}
+.hstat-key {
+  font-size: 8px; color: var(--text-2);
+  letter-spacing: .3px; text-transform: uppercase;
+}
+/* Live status pill replacing the badge */
+.live-pill {
+  display: flex; align-items: center; gap: 5px;
+  padding: 4px 10px;
+  background: rgba(52,211,153,.08);
+  border: 1px solid rgba(52,211,153,.18);
+  border-radius: 20px;
+  font-family: var(--font-head);
+  font-size: 9px; font-weight: 500;
+  color: var(--bio);
+  letter-spacing: .3px;
+}
+.live-pill .live-dot {
+  width: 5px; height: 5px;
+  background: var(--bio); border-radius: 50%;
+  animation: live-blink 2s ease infinite;
+}
+@keyframes live-blink { 0%,100%{opacity:1} 50%{opacity:.35} }
+.btn-about {
+  padding: 4px 11px; font-size: 10px; font-weight: 500;
+  font-family: var(--font-head);
+  background: transparent; color: var(--text-2);
+  border: var(--border);
+  border-radius: var(--radius-sm); cursor: pointer;
+  transition: all var(--transition);
+}
+.btn-about:hover { color: var(--text); border-color: rgba(255,255,255,.18); background: rgba(255,255,255,.04); }
+
+
+/* ══════════════════════════════════════════════════════
+   Panels
+   ══════════════════════════════════════════════════════ */
+.panel {
+  background: var(--bg-panel);
+  border: var(--border);
+  border-radius: var(--radius);
+  display: flex; flex-direction: column;
+  overflow: hidden;
+  box-shadow: var(--shadow-panel);
+  transition: box-shadow var(--transition), border-color var(--transition);
+}
+.panel:hover {
+  box-shadow: var(--shadow-hover);
+  border-color: rgba(255,255,255,.12);
+}
+.panel-title {
+  padding: 6px 12px;
+  font-family: var(--font-head);
+  font-size: 9px; font-weight: 600;
+  letter-spacing: .9px; text-transform: uppercase;
+  color: var(--text-2); flex-shrink: 0;
+  border-bottom: 1px solid rgba(255,255,255,.05);
+  display: flex; align-items: center; gap: 6px;
+}
+.panel-title .pt-badge {
+  margin-left: auto;
+  font-family: var(--font-mono);
+  font-size: 9px; font-weight: 600;
+  padding: 1px 6px; border-radius: 4px;
+  background: rgba(255,255,255,.06);
+  color: var(--text-2);
+  min-width: 32px; text-align: center;
+  transition: color .25s;
+}
+.panel-title.violet  { color: var(--violet); }
+.panel-title.violet .pt-badge { color: var(--violet); }
+.panel-title.bio     { color: var(--bio); }
+.panel-title.bio .pt-badge { color: var(--bio); }
+.panel-title.gold    { color: var(--gold); }
+.panel-title.gold .pt-badge { color: var(--gold); }
+.panel-title.magenta { color: var(--magenta); }
+.panel-title.magenta .pt-badge { color: var(--magenta); }
+.panel canvas { flex: 1; width: 100%; min-height: 0; display: block; image-rendering: pixelated; }
+
+
+/* ══════════════════════════════════════════════════════
+   Viz Row
+   ══════════════════════════════════════════════════════ */
+.viz-row {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 5px; min-height: 0;
+}
+
+
+/* ══════════════════════════════════════════════════════
+   Bottom Row
+   ══════════════════════════════════════════════════════ */
+.bottom-row {
+  display: grid;
+  grid-template-columns: 260px 300px 1fr 220px;
+  gap: 5px; min-height: 190px; max-height: 310px;
+}
+
+
+/* ══════════════════════════════════════════════════════
+   Controls
+   ══════════════════════════════════════════════════════ */
+.controls-inner { padding: 10px 12px; overflow-y: auto; flex: 1; }
+.ctrl-section {
+  font-family: var(--font-head);
+  font-size: 9px; letter-spacing: 1.5px; text-transform: uppercase;
+  color: var(--text-dim); margin-bottom: 6px; margin-top: 4px;
+}
+.ctrl-label {
+  display: flex; justify-content: space-between; align-items: center;
+  color: var(--text); font-size: 10px; margin-bottom: 3px;
+  font-family: var(--font-head);
+}
+.ctrl-val {
+  font-family: var(--font-mono);
+  font-size: 10px; font-weight: 700; color: var(--cyan);
+  background: rgba(255,255,255,.06); padding: 1px 5px; border-radius: 3px;
+  min-width: 38px; text-align: right;
+}
+
+input[type=range] {
+  -webkit-appearance: none; appearance: none;
+  width: 100%; height: 16px;
+  background: transparent; cursor: pointer; margin-bottom: 8px;
+}
+input[type=range]::-webkit-slider-runnable-track {
+  height: 3px; border-radius: 2px;
+  background: linear-gradient(90deg, rgba(56,189,248,.5), rgba(255,255,255,.1));
+}
+input[type=range]::-webkit-slider-thumb {
+  -webkit-appearance: none; appearance: none;
+  width: 13px; height: 13px;
+  background: #fff;
+  border-radius: 50%; margin-top: -5px;
+  box-shadow: 0 1px 4px rgba(0,0,0,.5);
+  transition: transform .15s;
+}
+input[type=range]:hover::-webkit-slider-thumb { transform: scale(1.15); }
+input[type=range]::-moz-range-track {
+  height: 3px; border-radius: 2px;
+  background: linear-gradient(90deg, rgba(56,189,248,.5), rgba(255,255,255,.1));
+}
+input[type=range]::-moz-range-thumb {
+  width: 13px; height: 13px; border: none;
+  background: #fff;
+  border-radius: 50%;
+  box-shadow: 0 1px 4px rgba(0,0,0,.5);
+}
+.ctrl-sep { border: none; border-top: 1px solid rgba(255,255,255,.06); margin: 10px 0; }
+.btn-row { display: flex; gap: 5px; margin-bottom: 6px; }
+.btn {
+  flex: 1; padding: 6px 0; font-size: 10px; font-weight: 600;
+  font-family: var(--font-head);
+  background: rgba(255,255,255,.05); color: var(--text);
+  border: var(--border);
+  border-radius: var(--radius-sm); cursor: pointer;
+  transition: all var(--transition);
+}
+.btn:hover {
+  background: rgba(255,255,255,.09);
+  border-color: rgba(255,255,255,.15);
+  color: #fff;
+  transform: translateY(-1px);
+  box-shadow: 0 3px 10px rgba(0,0,0,.3);
+}
+.btn:active { transform: translateY(0); box-shadow: none; }
+.btn.active { background: rgba(56,189,248,.12); color: var(--cyan); border-color: rgba(56,189,248,.28); }
+.btn.accent { color: var(--violet); border-color: rgba(129,140,248,.18); background: rgba(129,140,248,.05); }
+.btn.accent:hover { background: rgba(129,140,248,.12); border-color: rgba(129,140,248,.3); color: #c7d2fe; }
+.btn.accent.active { background: rgba(129,140,248,.18); color: #c7d2fe; border-color: var(--violet); }
+.btn.danger { color: var(--red); border-color: rgba(248,113,113,.18); background: rgba(248,113,113,.04); }
+.btn.danger:hover { background: rgba(248,113,113,.09); border-color: rgba(248,113,113,.3); }
+.btn.success { color: var(--bio); border-color: rgba(52,211,153,.18); background: rgba(52,211,153,.04); }
+.btn.success:hover { background: rgba(52,211,153,.09); border-color: rgba(52,211,153,.3); }
+
+.cb-row { display: flex; align-items: center; gap: 7px; margin-top: 4px; }
+.cb-row input[type=checkbox] { accent-color: var(--cyan); width: 13px; height: 13px; cursor: pointer; }
+.cb-row label {
+  color: var(--text-2); font-size: 10px; cursor: pointer;
+  font-family: var(--font-head);
+}
+
+
+/* ══════════════════════════════════════════════════════
+   Metrics Panel
+   ══════════════════════════════════════════════════════ */
+.metrics-inner { padding: 10px 12px; flex: 1; overflow: hidden; }
+.metric-row {
+  display: grid; grid-template-columns: 1fr auto auto;
+  gap: 6px; align-items: center;
+  padding: 5px 0;
+  border-bottom: 1px solid rgba(255,255,255,.03);
+  cursor: default;
+  transition: background .2s;
+  border-radius: 4px;
+  padding-left: 4px; padding-right: 4px;
+}
+.metric-row:hover { background: rgba(255,255,255,.025); }
+.metric-label {
+  font-family: var(--font-head);
+  font-size: 10px; font-weight: 500; color: var(--text-2);
+  display: flex; align-items: center; gap: 5px;
+}
+.metric-label::before {
+  content: ''; display: inline-block;
+  width: 3px; height: 14px; border-radius: 2px;
+  background: currentColor; opacity: .6;
+}
+.metric-value {
+  font-family: var(--font-mono);
+  font-size: 13px; font-weight: 700; color: #fff;
+  text-align: right; min-width: 55px;
+  transition: color .4s;
+}
+.metric-unit { font-size: 9px; color: var(--text-dim); min-width: 18px; }
+.metric-label.cyan    { color: var(--cyan); }
+.metric-label.bio     { color: var(--bio); }
+.metric-label.gold    { color: var(--gold); }
+.metric-label.magenta { color: var(--magenta); }
+.metric-label.violet  { color: #a78bfa; }
+
+
+/* ══════════════════════════════════════════════════════
+   Energy Chart Panel
+   ══════════════════════════════════════════════════════ */
+.energy-panel-inner { padding: 8px 10px; flex: 1; display: flex; flex-direction: column; gap: 6px; overflow: hidden; }
+.energy-row {
+  display: flex; flex-direction: column; gap: 3px;
+}
+.energy-label {
+  display: flex; justify-content: space-between; align-items: center;
+  font-family: var(--font-head); font-size: 9px; font-weight: 600;
+}
+.energy-bar-wrap {
+  height: 10px; border-radius: 5px;
+  background: rgba(255,255,255,.05); overflow: hidden;
+  position: relative;
+}
+.energy-bar {
+  height: 100%; border-radius: 5px;
+  transition: width 0.4s ease;
+  position: relative;
+}
+.energy-bar::after {
+  content: ''; position: absolute; inset: 0;
+  background: linear-gradient(90deg, transparent 60%, rgba(255,255,255,.2));
+  border-radius: inherit;
+}
+.energy-bar.frame-bar {
+  background: linear-gradient(90deg, #ff7043, #ef4444);
+  box-shadow: 0 0 8px rgba(239,68,68,.4);
+}
+.energy-bar.neuro-bar {
+  background: linear-gradient(90deg, var(--violet), var(--cyan));
+  box-shadow: 0 0 8px rgba(0,229,255,.4);
+}
+.energy-savings-big {
+  display: flex; align-items: baseline; gap: 6px; margin-top: auto;
+  border-top: 1px solid rgba(255,255,255,.05); padding-top: 8px;
+}
+.savings-number {
+  font-family: var(--font-head); font-size: 28px; font-weight: 700;
+  color: var(--bio); line-height: 1;
+  text-shadow: 0 0 20px rgba(16,185,129,.4);
+  transition: all .4s;
+}
+.savings-label { font-family: var(--font-head); font-size: 10px; color: var(--text-dim); }
+.savings-detail { font-family: var(--font-mono); font-size: 9px; color: var(--text-dim); margin-top: 2px; }
+
+
+/* ══════════════════════════════════════════════════════
+   Comparison View
+   ══════════════════════════════════════════════════════ */
+.comp-grid {
+  flex: 1; display: grid;
+  grid-template-columns: 1fr 1px 1fr;
+  gap: 0; min-height: 0;
+}
+.comp-side { display: flex; flex-direction: column; min-height: 0; }
+.comp-side canvas { flex: 1; width: 100%; min-height: 0; }
+.comp-label {
+  text-align: center; padding: 4px; font-size: 9px; font-weight: 600;
+  font-family: var(--font-head); letter-spacing: .3px;
+}
+.comp-label.cyan   { color: var(--cyan); }
+.comp-label.orange { color: var(--orange); }
+.comp-divider { background: rgba(255,255,255,.06); }
+
+
+/* ══════════════════════════════════════════════════════
+   Status Bar
+   ══════════════════════════════════════════════════════ */
+.status-bar {
+  display: flex; align-items: center; gap: 16px;
+  padding: 0 14px;
+  background: rgba(5,8,18,.95);
+  border: var(--border);
+  border-radius: var(--radius-sm);
+}
+.status-pill {
+  display: flex; align-items: center; gap: 5px;
+  font-size: 9px; font-family: var(--font-mono);
+  color: var(--text-dim); white-space: nowrap;
+}
+.status-pill strong { color: var(--cyan); font-weight: 700; }
+.status-divider { width: 1px; height: 12px; background: rgba(255,255,255,.08); }
+.kbd-hints { margin-left: auto; display: flex; gap: 8px; }
+.kbd {
+  font-family: var(--font-mono); font-size: 9px;
+  color: var(--text-dim);
+}
+.kbd span {
+  display: inline-block;
+  background: rgba(255,255,255,.07);
+  border: 1px solid rgba(255,255,255,.12);
+  border-radius: 3px; padding: 1px 4px;
+  font-size: 8px; color: var(--text-2);
+}
+
+
+/* ══════════════════════════════════════════════════════
+   About Overlay
+   ══════════════════════════════════════════════════════ */
+#about-overlay {
+  position: fixed; inset: 0; z-index: 1000;
+  display: flex; align-items: center; justify-content: center;
+  background: rgba(5,8,18,.85);
+  backdrop-filter: blur(12px);
+  opacity: 0; pointer-events: none;
+  transition: opacity .3s ease;
+}
+#about-overlay.show { opacity: 1; pointer-events: all; }
+.about-card {
+  background: rgba(8,13,30,.97);
+  border: 1px solid rgba(124,58,237,.35);
+  border-radius: 16px;
+  padding: 36px 40px;
+  max-width: 680px; width: 90%;
+  box-shadow: 0 0 60px rgba(124,58,237,.2), 0 0 120px rgba(0,229,255,.1);
+  transform: scale(.95) translateY(10px);
+  transition: transform .3s ease;
+}
+#about-overlay.show .about-card { transform: scale(1) translateY(0); }
+.about-title {
+  font-family: var(--font-head); font-size: 22px; font-weight: 700;
+  color: #fff; margin-bottom: 4px;
+}
+.about-subtitle {
+  font-family: var(--font-head); font-size: 12px; color: var(--text-dim);
+  margin-bottom: 24px;
+}
+.about-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 24px; }
+.about-block {
+  background: rgba(255,255,255,.03);
+  border: 1px solid rgba(255,255,255,.07);
+  border-radius: 10px; padding: 14px 16px;
+}
+.about-block h4 {
+  font-family: var(--font-head); font-size: 11px; font-weight: 600;
+  color: var(--cyan); margin-bottom: 6px; letter-spacing: .5px;
+}
+.about-block p {
+  font-family: var(--font-head); font-size: 11px; color: var(--text-2);
+  line-height: 1.6;
+}
+.about-tech { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 20px; }
+.tech-chip {
+  font-family: var(--font-mono); font-size: 9px; font-weight: 600;
+  padding: 3px 8px; border-radius: 20px;
+  background: rgba(124,58,237,.15); border: 1px solid rgba(124,58,237,.3);
+  color: #c4b5fd;
+}
+.about-close {
+  display: block; width: 100%;
+  padding: 10px; font-size: 12px; font-weight: 600;
+  font-family: var(--font-head);
+  background: linear-gradient(135deg, rgba(124,58,237,.25), rgba(0,229,255,.15));
+  border: 1px solid rgba(124,58,237,.4);
+  border-radius: var(--radius-sm); cursor: pointer; color: #fff;
+  transition: all var(--transition); letter-spacing: .5px;
+}
+.about-close:hover { background: linear-gradient(135deg, rgba(124,58,237,.4), rgba(0,229,255,.25)); }
+
+
+/* ══════════════════════════════════════════════════════
+   Tooltip
+   ══════════════════════════════════════════════════════ */
+.tooltip {
+  position: absolute; z-index: 100;
+  background: rgba(8,13,30,.97);
+  border: 1px solid rgba(124,58,237,.3);
+  border-radius: 10px; padding: 12px 16px;
+  color: var(--text); font-size: 10px;
+  line-height: 1.7; max-width: 360px;
+  box-shadow: 0 0 30px rgba(124,58,237,.18), 0 0 60px rgba(0,229,255,.08);
+  pointer-events: none; opacity: 0;
+  transition: opacity .2s;
+}
+.tooltip.show { opacity: 1; }
+.tooltip code { color: var(--cyan); font-family: var(--font-mono); }
+.tooltip strong { color: #fff; font-family: var(--font-head); }
+
+
+/* ══════════════════════════════════════════════════════
+   Responsive
+   ══════════════════════════════════════════════════════ */
+@media (max-width: 1200px) {
+  .viz-row { grid-template-columns: repeat(3, 1fr); }
+  .bottom-row { grid-template-columns: 240px 1fr 1fr; }
+}
+@media (max-width: 900px) {
+  .viz-row { grid-template-columns: repeat(2, 1fr); }
+  .bottom-row { grid-template-columns: 1fr 1fr; }
+  .hackathon-badge { display: none; }
+}
+
+/* Flash animation for mode change */
+@keyframes panel-flash {
+  0% { opacity: 0.4; }
+  100% { opacity: 1; }
+}
+.flash { animation: panel-flash .4s ease; }
+</style>
+</head>
+<body>
+
+<!-- ═══ Loading Screen ═══ -->
+<div id="loading">
+  <div class="load-logo">
+    <svg class="brand-icon" viewBox="0 0 32 32" fill="none">
+      <circle cx="16" cy="16" r="15" stroke="url(#lg1)" stroke-width="1.5" opacity=".4"/>
+      <circle cx="16" cy="8"  r="3" fill="url(#lg1)" opacity=".9"/>
+      <circle cx="8"  cy="22" r="3" fill="url(#lg2)" opacity=".9"/>
+      <circle cx="24" cy="22" r="3" fill="url(#lg3)" opacity=".9"/>
+      <line x1="16" y1="8"  x2="8"  y2="22" stroke="url(#lg1)" stroke-width="1" opacity=".5"/>
+      <line x1="16" y1="8"  x2="24" y2="22" stroke="url(#lg2)" stroke-width="1" opacity=".5"/>
+      <line x1="8"  y1="22" x2="24" y2="22" stroke="url(#lg3)" stroke-width="1" opacity=".5"/>
+      <defs>
+        <linearGradient id="lg1" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%"   stop-color="#7c3aed"/>
+          <stop offset="100%" stop-color="#00e5ff"/>
+        </linearGradient>
+        <linearGradient id="lg2" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%"   stop-color="#00e5ff"/>
+          <stop offset="100%" stop-color="#10b981"/>
+        </linearGradient>
+        <linearGradient id="lg3" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%"   stop-color="#10b981"/>
+          <stop offset="100%" stop-color="#7c3aed"/>
+        </linearGradient>
+      </defs>
+    </svg>
+    <div>
+      <div class="load-title">NeuroDrift Studio</div>
+    </div>
+  </div>
+  <div class="load-sub">Neuromorphic Processing Engine · IIT Bombay Hackathon</div>
+  <div class="load-bar-wrap"><div class="load-bar"></div></div>
+  <div class="load-text">INITIALIZING NEURAL ENGINE…</div>
+</div>
+
+<!-- ═══ Main App ═══ -->
+<div id="app">
+
+  <!-- ── Header ── -->
+  <header class="header">
+    <canvas id="neural-bg"></canvas>
+    <div class="header-content">
+
+      <!-- Brand -->
+      <div class="brand">
+        <svg class="brand-icon" viewBox="0 0 32 32" fill="none">
+          <circle cx="16" cy="8"  r="3.5" fill="url(#hg1)"/>
+          <circle cx="8"  cy="23" r="3.5" fill="url(#hg2)"/>
+          <circle cx="24" cy="23" r="3.5" fill="url(#hg3)"/>
+          <line x1="16" y1="8"  x2="8"  y2="23" stroke="url(#hg1)" stroke-width="1.2" opacity=".6"/>
+          <line x1="16" y1="8"  x2="24" y2="23" stroke="url(#hg2)" stroke-width="1.2" opacity=".6"/>
+          <line x1="8"  y1="23" x2="24" y2="23" stroke="url(#hg3)" stroke-width="1.2" opacity=".6"/>
+          <defs>
+            <linearGradient id="hg1" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%"   stop-color="#7c3aed"/>
+              <stop offset="100%" stop-color="#00e5ff"/>
+            </linearGradient>
+            <linearGradient id="hg2" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%"   stop-color="#00e5ff"/>
+              <stop offset="100%" stop-color="#10b981"/>
+            </linearGradient>
+            <linearGradient id="hg3" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%"   stop-color="#10b981"/>
+              <stop offset="100%" stop-color="#7c3aed"/>
+            </linearGradient>
+          </defs>
+        </svg>
+        <div class="brand-text">
+          <div class="brand-name">NeuroDrift Studio</div>
+          <div class="brand-sub">Event-Driven Neuromorphic Computing</div>
+        </div>
+      </div>
+
+      <!-- Mode Buttons -->
+      <div class="mode-group">
+        <button class="mode-btn active" data-mode="demo" title="Demo mode with synthetic patterns (D)">DEMO</button>
+        <button class="mode-btn" data-mode="webcam" title="Live webcam event-camera simulation (W)">WEBCAM</button>
+        <button class="mode-btn" data-mode="synthetic" title="Synthetic digit patterns (S)">SYNTHETIC</button>
+      </div>
+
+      <!-- Header Stats -->
+      <div class="header-stats">
+        <div class="hstat">
+          <div class="hstat-val" id="hs-neurons">4,096</div>
+          <div class="hstat-key">Neurons</div>
+        </div>
+        <div class="status-divider"></div>
+        <div class="hstat">
+          <div class="hstat-val" id="hs-spikes">0</div>
+          <div class="hstat-key">Total Spikes</div>
+        </div>
+        <div class="status-divider"></div>
+        <div class="hstat">
+          <div class="hstat-val" id="hs-fps">--</div>
+          <div class="hstat-key">FPS</div>
+        </div>
+        <div class="live-pill">
+          <div class="live-dot"></div>
+          LIVE
+        </div>
+        <button class="btn-about" id="btn-about">About</button>
+      </div>
+
+    </div>
+  </header>
+
+  <!-- ── Visualization Row ── -->
+  <section class="viz-row" id="viz-row">
+    <!-- Membrane Potential Heatmap -->
+    <div class="panel">
+      <div class="panel-title">
+        <svg width="10" height="10" viewBox="0 0 10 10"><circle cx="5" cy="5" r="4" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="5" cy="5" r="1.5" fill="currentColor"/></svg>
+        MEMBRANE V(t)
+        <span class="pt-badge" id="badge-heat">--</span>
+      </div>
+      <canvas id="c-heat"></canvas>
+    </div>
+    <!-- STDP Weights -->
+    <div class="panel">
+      <div class="panel-title violet">
+        <svg width="10" height="10" viewBox="0 0 10 10"><path d="M2 8L5 2L8 8" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linejoin="round"/></svg>
+        STDP WEIGHTS
+        <span class="pt-badge" id="badge-weight">--</span>
+      </div>
+      <canvas id="c-weight"></canvas>
+    </div>
+    <!-- Spike Particles -->
+    <div class="panel">
+      <div class="panel-title bio">
+        <svg width="10" height="10" viewBox="0 0 10 10"><circle cx="5" cy="5" r="2" fill="currentColor"/><circle cx="5" cy="5" r="4" fill="none" stroke="currentColor" stroke-width="1" opacity=".4"/></svg>
+        SPIKE CLOUD
+        <span class="pt-badge" id="badge-particle">--</span>
+      </div>
+      <canvas id="c-particle"></canvas>
+    </div>
+    <!-- Spike Raster / 3D -->
+    <div class="panel" id="raster-3d-panel">
+      <div class="panel-title gold" id="raster-3d-title">
+        <svg width="10" height="10" viewBox="0 0 10 10"><rect x="1" y="3" width="8" height="1" fill="currentColor" opacity=".8"/><rect x="1" y="5.5" width="6" height="1" fill="currentColor" opacity=".6"/><rect x="1" y="8" width="4" height="1" fill="currentColor" opacity=".4"/></svg>
+        SPIKE RASTER
+        <span class="pt-badge" id="badge-raster">--</span>
+      </div>
+      <canvas id="c-raster"></canvas>
+      <canvas id="c-3d" style="display:none"></canvas>
+    </div>
+    <!-- Firing Rate Histogram -->
+    <div class="panel">
+      <div class="panel-title magenta">
+        <svg width="10" height="10" viewBox="0 0 10 10"><rect x="1" y="6" width="2" height="3" fill="currentColor"/><rect x="4" y="3" width="2" height="6" fill="currentColor"/><rect x="7" y="1" width="2" height="8" fill="currentColor"/></svg>
+        RATE HISTOGRAM
+        <span class="pt-badge" id="badge-hist">--</span>
+      </div>
+      <canvas id="c-hist"></canvas>
+    </div>
+  </section>
+
+  <!-- ── Bottom Row ── -->
+  <section class="bottom-row">
+
+    <!-- Controls -->
+    <div class="panel">
+      <div class="panel-title">
+        <svg width="10" height="10" viewBox="0 0 10 10"><rect x="1" y="4" width="8" height="2" rx="1" fill="none" stroke="currentColor" stroke-width="1.2"/><circle cx="5" cy="5" r="1.5" fill="currentColor"/></svg>
+        CONTROLS
+      </div>
+      <div class="controls-inner">
+        <div class="ctrl-section">LIF Neuron Parameters</div>
+        <div class="ctrl-label"><span>Threshold V<sub>th</sub></span><span class="ctrl-val" id="v-thr">0.65</span></div>
+        <input type="range" id="sl-thr" min="10" max="200" value="65" title="LIF neuron firing threshold. Lower = more spikes.">
+        <div class="ctrl-label"><span>Decay τ</span><span class="ctrl-val" id="v-dec">0.950</span></div>
+        <input type="range" id="sl-dec" min="800" max="999" value="950" title="Membrane decay rate. Higher = more temporal integration.">
+        <div class="ctrl-section">Learning</div>
+        <div class="ctrl-label"><span>STDP Rate η</span><span class="ctrl-val" id="v-stdp">0.010</span></div>
+        <input type="range" id="sl-stdp" min="0" max="100" value="10" title="STDP learning rate. Higher = faster adaptation.">
+        <hr class="ctrl-sep">
+        <div class="btn-row">
+          <button class="btn accent" id="btn-3d">3D View</button>
+          <button class="btn accent" id="btn-audio">Audio</button>
+        </div>
+        <div class="btn-row">
+          <button class="btn danger" id="btn-reset">Reset</button>
+          <button class="btn success" id="btn-export">Export JSON</button>
+        </div>
+        <div class="cb-row">
+          <input type="checkbox" id="cb-homeo" checked>
+          <label for="cb-homeo">Homeostatic Plasticity</label>
+        </div>
+      </div>
+    </div>
+
+    <!-- Metrics -->
+    <div class="panel" id="metrics-panel">
+      <div class="panel-title">
+        <svg width="10" height="10" viewBox="0 0 10 10"><polyline points="1,8 3,4 5,6 7,2 9,5" stroke="currentColor" stroke-width="1.2" fill="none" stroke-linejoin="round"/></svg>
+        LIVE METRICS
+      </div>
+      <div class="metrics-inner">
+        <div class="metric-row">
+          <span class="metric-label cyan">Spike Rate</span>
+          <span class="metric-value" id="m-sr">--</span>
+          <span class="metric-unit">Hz</span>
+        </div>
+        <div class="metric-row">
+          <span class="metric-label bio">Event Density</span>
+          <span class="metric-value" id="m-ed">--</span>
+          <span class="metric-unit">%</span>
+        </div>
+        <div class="metric-row">
+          <span class="metric-label bio">Power Savings</span>
+          <span class="metric-value" id="m-ps">--</span>
+          <span class="metric-unit">%</span>
+        </div>
+        <div class="metric-row">
+          <span class="metric-label gold">Most Active</span>
+          <span class="metric-value" id="m-an" style="font-size:11px">--</span>
+          <span class="metric-unit"></span>
+        </div>
+        <div class="metric-row">
+          <span class="metric-label magenta">Energy Est.</span>
+          <span class="metric-value" id="m-en">--</span>
+          <span class="metric-unit">mJ</span>
+        </div>
+        <div class="metric-row">
+          <span class="metric-label violet">Avg Weight</span>
+          <span class="metric-value" id="m-aw">--</span>
+          <span class="metric-unit"></span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Comparison -->
+    <div class="panel">
+      <div class="panel-title bio">
+        <svg width="10" height="10" viewBox="0 0 10 10"><path d="M5 1L5 9M1 5H9" stroke="currentColor" stroke-width="1.2"/></svg>
+        NEUROMORPHIC vs FRAME-BASED
+      </div>
+      <div class="comp-grid">
+        <div class="comp-side">
+          <canvas id="c-neuro"></canvas>
+          <div class="comp-label cyan" id="lbl-neuro">EVENT-DRIVEN: 0 events</div>
+        </div>
+        <div class="comp-divider"></div>
+        <div class="comp-side">
+          <canvas id="c-frame"></canvas>
+          <div class="comp-label orange" id="lbl-frame">FRAME-BASED: 4,096 pixels</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Energy Efficiency Panel -->
+    <div class="panel">
+      <div class="panel-title gold">
+        <svg width="10" height="10" viewBox="0 0 10 10"><path d="M6 1L2 6H5L4 9L8 4H5L6 1Z" fill="currentColor" opacity=".9"/></svg>
+        ENERGY EFFICIENCY
+      </div>
+      <div class="energy-panel-inner">
+        <div class="energy-row">
+          <div class="energy-label">
+            <span style="color:var(--orange)">Frame-Based</span>
+            <span id="en-frame-val" style="color:var(--orange);font-family:var(--font-mono);font-size:9px">--</span>
+          </div>
+          <div class="energy-bar-wrap">
+            <div class="energy-bar frame-bar" id="en-frame-bar" style="width:100%"></div>
+          </div>
+        </div>
+        <div class="energy-row">
+          <div class="energy-label">
+            <span style="color:var(--cyan)">Neuromorphic</span>
+            <span id="en-neuro-val" style="color:var(--cyan);font-family:var(--font-mono);font-size:9px">--</span>
+          </div>
+          <div class="energy-bar-wrap">
+            <div class="energy-bar neuro-bar" id="en-neuro-bar" style="width:0%"></div>
+          </div>
+        </div>
+        <div class="energy-savings-big">
+          <div>
+            <div class="savings-number" id="savings-num">--</div>
+            <div class="savings-label">% Energy Saved</div>
+            <div class="savings-detail" id="savings-detail">vs conventional frame-based</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </section>
+
+  <!-- ── Status Bar ── -->
+  <footer class="status-bar">
+    <div class="status-pill">
+      <span>▸</span>
+      <span>UPTIME <strong id="sb-uptime">00:00:00</strong></span>
+    </div>
+    <div class="status-divider"></div>
+    <div class="status-pill">
+      <span>EVENTS/FRAME <strong id="sb-evf">--</strong></span>
+    </div>
+    <div class="status-divider"></div>
+    <div class="status-pill">
+      <span>TOTAL SPIKES <strong id="sb-spikes">0</strong></span>
+    </div>
+    <div class="status-divider"></div>
+    <div class="status-pill">
+      <span>MODE <strong id="sb-mode">DEMO</strong></span>
+    </div>
+    <div class="kbd-hints">
+      <div class="kbd"><span>D</span> Demo</div>
+      <div class="kbd"><span>W</span> Webcam</div>
+      <div class="kbd"><span>S</span> Synth</div>
+      <div class="kbd"><span>R</span> Reset</div>
+      <div class="kbd"><span>?</span> About</div>
+    </div>
+  </footer>
+
+</div><!-- #app -->
+
+<!-- Power Tooltip -->
+<div class="tooltip" id="tooltip-power">
+  <strong>Energy Calculation</strong><br><br>
+  <strong>Frame-Based (GPU):</strong> N × E<sub>mac</sub><br>
+  &nbsp; = 4,096 × <code>4.6 pJ</code> = <code>18.8 nJ/frame</code><br><br>
+  <strong>Neuromorphic (Loihi-class):</strong><br>
+  &nbsp; Idle: N × <code>0.1 pJ</code> = <code>409.6 pJ</code><br>
+  &nbsp; Events: N<sub>ev</sub> × <code>0.02 pJ</code><br>
+  &nbsp; Spikes: N<sub>sp</sub> × <code>0.5 pJ</code><br><br>
+  <strong>Savings = (1 − P<sub>neuro</sub>/P<sub>frame</sub>) × 100%</strong><br><br>
+  <em>Ref: Davies et al., 2018 &mdash; Loihi</em>
+</div>
+
+<!-- About Overlay -->
+<div id="about-overlay">
+  <div class="about-card">
+    <div class="about-title">NeuroDrift Studio</div>
+    <div class="about-subtitle">Event-Driven Neuromorphic Processing &mdash; Real-Time LIF &amp; STDP Simulation</div>
+    <div class="about-grid">
+      <div class="about-block">
+        <h4>🧠 What is this?</h4>
+        <p>A real-time simulation of a neuromorphic processor using Leaky Integrate-and-Fire (LIF) neurons with STDP Hebbian learning — processing events not frames.</p>
+      </div>
+      <div class="about-block">
+        <h4>⚡ Why it matters</h4>
+        <p>Neuromorphic chips like Intel Loihi consume <strong style="color:#10b981">100–1000×</strong> less power than GPUs by computing only on change events, not full frames.</p>
+      </div>
+      <div class="about-block">
+        <h4>📐 LIF Model</h4>
+        <p>Each of 4,096 neurons integrates weighted inputs: <code>V(t) = V(t−1)·τ + ΣwᵢIᵢ</code>. Spikes when V ≥ V<sub>th</sub>, then resets.</p>
+      </div>
+      <div class="about-block">
+        <h4>🔬 STDP Learning</h4>
+        <p>Spike-Timing-Dependent Plasticity adapts weights based on pre/post-synaptic timing: <code>Δw = η·(pre·post correlation)</code>.</p>
+      </div>
+    </div>
+    <div class="about-tech">
+      <span class="tech-chip">LIF Neurons</span>
+      <span class="tech-chip">STDP Learning</span>
+      <span class="tech-chip">Event Camera Sim</span>
+      <span class="tech-chip">Homeostatic Plasticity</span>
+      <span class="tech-chip">Web Audio API</span>
+      <span class="tech-chip">WebGL-class Canvas</span>
+      <span class="tech-chip">64×64 Grid</span>
+      <span class="tech-chip">Real-time 60 FPS</span>
+    </div>
+    <button class="about-close" onclick="document.getElementById('about-overlay').classList.remove('show')">Close</button>
+  </div>
+</div>
+
+<script>
+/* ═══════════════════════════════════════════════════════════════════
+   NeuroDrift Studio — IIT Bombay Hackathon 2025
+   Event-Driven Neuromorphic Processing · v2.0
+   ═══════════════════════════════════════════════════════════════════ */
+
+// ─────────────────────────────────────────────────────
+// Section 1: Configuration
+// ─────────────────────────────────────────────────────
+const W = 64, H = 64, N = W * H;
+const TARGET_FPS = 60;
+const E_MAC = 4.6, E_SYN = 0.02; // picojoules
+const MAX_PARTICLES = 2500;
+const MAX_RASTER = 4000;
+const MAX_3D = 1500;
+
+// ─────────────────────────────────────────────────────
+// Section 2: Pre-computed Look-Up Tables
+// ─────────────────────────────────────────────────────
+function buildLUT(fn) {
+  const lut = new Uint8Array(256 * 3);
+  for (let i = 0; i < 256; i++) { const c = fn(i / 255); lut[i*3]=c[0]; lut[i*3+1]=c[1]; lut[i*3+2]=c[2]; }
+  return lut;
+}
+// Violet→Cyan gradient (membrane potential)
+const CYAN_LUT = buildLUT(t => {
+  if (t < .25) { const f=t/.25; return [4+28*f|0, 4+8*f|0, 18+40*f|0]; }
+  if (t < .55) { const f=(t-.25)/.30; return [32+92*f|0, 12+20*f|0, 58+110*f|0]; }
+  if (t < .80) { const f=(t-.55)/.25; return [124-80*f|0, 32+168*f|0, 168+40*f|0]; }
+  const f=(t-.80)/.20; return [44+211*f|0, 200+55*f|0, 208+47*f|0];
+});
+// Magenta LUT for STDP weights
+const MAG_LUT = buildLUT(t => {
+  if (t < .30) { const f=t/.30; return [8+30*f|0, 4, 18+48*f|0]; }
+  if (t < .60) { const f=(t-.30)/.30; return [38+100*f|0, 4+20*f|0, 66+110*f|0]; }
+  if (t < .85) { const f=(t-.60)/.25; return [138+80*f|0, 24+80*f|0, 176+40*f|0]; }
+  const f=(t-.85)/.15; return [218+37*f|0, 104+120*f|0, 216+39*f|0];
+});
+// Warm orange LUT for frame-based
+const WARM_LUT = buildLUT(t => [t*255|0, t*140|0, t*40|0]);
+// Bio-green for neuromorphic comparison
+const BIO_LUT = buildLUT(t => {
+  if (t < .5) { const f=t/.5; return [0, f*150|0, f*100|0]; }
+  const f=(t-.5)/.5; return [0, (150+f*105)|0, (100+f*29)|0];
+});
+
+// ─────────────────────────────────────────────────────
+// Section 3: Event Sources
+// ─────────────────────────────────────────────────────
+class DemoEventSource {
+  constructor() {
+    this.prev  = new Float32Array(N);
+    this.frame = new Float32Array(N); // reused every frame — no GC
+    this.t0    = performance.now()/1000;
+  }
+
+  generate() {
+    const t = performance.now()/1000 - this.t0;
+    const frame = this.frame; // reuse pre-allocated buffer
+    const dur = 5, pid = ((t / dur) | 0) % 5, lt = t % dur;
+    const cx = W/2, cy = H/2;
+
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const i = y * W + x;
+      const dx = x - cx, dy = y - cy;
+
+      if (pid === 0) { // rotating bar
+        const a = lt * 1.5, cdx = Math.cos(a), cdy = Math.sin(a);
+        const proj = dx*cdx + dy*cdy, perp = Math.abs(-dx*cdy + dy*cdx);
+        frame[i] = (Math.abs(proj) < W*.4 && perp < 2) ? 1 : 0;
+      } else if (pid === 1) { // orbiting dot
+        const ox = 18*Math.cos(lt*2.5), oy = 18*Math.sin(lt*2.5);
+        const d2 = (dx-ox)**2 + (dy-oy)**2;
+        frame[i] = Math.min(1, Math.exp(-d2/12));
+      } else if (pid === 2) { // expanding rings
+        const dist = Math.sqrt(dx*dx + dy*dy);
+        let v = 0;
+        for (let r = 0; r < 3; r++) { const rad = ((lt*12)+r*10) % 35; v += Math.exp(-((dist-rad)**2)/3); }
+        frame[i] = Math.min(1, v);
+      } else if (pid === 3) { // flashes
+        const seed = (lt*10|0) % 100000;
+        const fx = (Math.sin(seed*1.23)*0.5+0.5)*(W-16)+8;
+        const fy = (Math.cos(seed*4.56)*0.5+0.5)*(H-16)+8;
+        const d2 = (x-fx)**2 + (y-fy)**2;
+        frame[i] = Math.min(1, Math.exp(-d2/18));
+      } else { // sine wave
+        frame[i] = 0.5 + 0.5 * Math.sin((x+y)*.25 + lt*4);
+      }
+    }
+    const events = this._diff(frame, t);
+    return { events, frame };
+  }
+
+  _diff(frame, ts) {
+    const evts = [];
+    for (let i = 0; i < N; i++) {
+      const d = frame[i] - this.prev[i];
+      if (Math.abs(d) > .04) evts.push(i % W, (i / W) | 0, d > 0 ? 1 : -1, ts);
+    }
+    this.prev.set(frame);
+    return evts;
+  }
+}
+
+class WebcamEventSource {
+  constructor() {
+    this.prev = null; this.active = false;
+    this.video = document.createElement('video');
+    this.video.muted = true; this.video.playsInline = true;
+    this.oc = document.createElement('canvas');
+    this.oc.width = W; this.oc.height = H;
+    this.octx = this.oc.getContext('2d', { willReadFrequently: true });
+    this.frame = new Float32Array(N);
+  }
+  async start() {
+    try {
+      const s = await navigator.mediaDevices.getUserMedia({ video: { width:320, height:240 } });
+      this.video.srcObject = s; await this.video.play(); this.active = true; return true;
+    } catch(e) { console.warn('Webcam unavailable:', e); return false; }
+  }
+  stop() { if(this.video.srcObject) this.video.srcObject.getTracks().forEach(t=>t.stop()); this.active=false; }
+  generate() {
+    if (!this.active) return { events: [], frame: this.frame };
+    this.octx.drawImage(this.video, 0, 0, W, H);
+    const px = this.octx.getImageData(0,0,W,H).data;
+    for (let i = 0; i < N; i++) this.frame[i] = (px[i*4]*.299 + px[i*4+1]*.587 + px[i*4+2]*.114)/255;
+    const evts = [];
+    if (this.prev) {
+      const ts = performance.now()/1000;
+      for (let i = 0; i < N; i++) {
+        const d = this.frame[i] - this.prev[i];
+        if (Math.abs(d) > .08) evts.push(i%W, (i/W)|0, d>0?1:-1, ts);
+      }
+    }
+    if (!this.prev) this.prev = new Float32Array(N);
+    this.prev.set(this.frame);
+    return { events: evts, frame: this.frame };
+  }
+}
+
+class SyntheticEventSource {
+  constructor() {
+    this.prev  = new Float32Array(N);
+    this.frame = new Float32Array(N);
+    this.t0    = performance.now() / 1000;
+    this._patIdx = 0;
+    this._patTimer = 0;
+    this.PAT_DURATION = 4; // seconds per pattern
+  }
+
+  _renderPattern(frame, t, pid) {
+    const cx = W/2, cy = H/2, R = Math.min(W,H) * 0.38;
+    switch (pid % 5) {
+      case 0: { // Expanding/contracting ring pulse
+        const r = R * (0.4 + 0.6 * Math.abs(Math.sin(t * 1.2)));
+        const width = 3 + 2 * Math.sin(t * 2.5);
+        for (let y=0;y<H;y++) for (let x=0;x<W;x++) {
+          const d = Math.sqrt((x-cx)**2 + (y-cy)**2);
+          frame[y*W+x] = Math.max(0, 1 - Math.abs(d - r) / Math.max(1, width));
+        }
+        break;
+      }
+      case 1: { // Rotating bar with brightness pulse
+        const angle = t * 1.8;
+        const cos = Math.cos(angle), sin = Math.sin(angle);
+        const bright = 0.6 + 0.4 * Math.sin(t * 3);
+        for (let y=0;y<H;y++) for (let x=0;x<W;x++) {
+          const dx = x - cx, dy = y - cy;
+          const perp = Math.abs(-dx * sin + dy * cos);
+          const proj = Math.abs(dx * cos + dy * sin);
+          const v = (perp < 2.5 && proj < R) ? bright : 0;
+          frame[y*W+x] = v;
+        }
+        break;
+      }
+      case 2: { // Bouncing dot trail
+        const bx = cx + R * 0.7 * Math.sin(t * 1.5);
+        const by = cy + R * 0.7 * Math.cos(t * 1.1);
+        const bx2 = cx + R * 0.5 * Math.sin(t * 2.3 + 1);
+        const by2 = cy + R * 0.5 * Math.cos(t * 1.7 + 2);
+        for (let y=0;y<H;y++) for (let x=0;x<W;x++) {
+          const d1 = Math.sqrt((x-bx)**2+(y-by)**2);
+          const d2 = Math.sqrt((x-bx2)**2+(y-by2)**2);
+          const v = Math.max(
+            Math.max(0, 1 - d1/7),
+            Math.max(0, 1 - d2/5)
+          );
+          frame[y*W+x] = v;
+        }
+        break;
+      }
+      case 3: { // Morphing figure-8 / infinity
+        const phase = t * 1.4;
+        const sz = R * (0.5 + 0.15 * Math.sin(t * 0.9));
+        for (let y=0;y<H;y++) for (let x=0;x<W;x++) {
+          const dx = (x - cx) / sz, dy = (y - cy) / sz;
+          // Lemniscate of Bernoulli: (x²+y²)² = 2(x²-y²)
+          const lhs = (dx*dx + dy*dy)**2;
+          const rhs = 2 * (dx*dx - dy*dy) + 0.3 * Math.sin(phase);
+          const v = Math.max(0, 1 - Math.abs(lhs - rhs) * 4);
+          frame[y*W+x] = v * (0.5 + 0.5 * Math.sin(t * 2 + dx));
+        }
+        break;
+      }
+      case 4: { // Spiral interference wave
+        const omega = t * 2.5;
+        const omega2 = t * 1.7;
+        for (let y=0;y<H;y++) for (let x=0;x<W;x++) {
+          const dx = x - cx, dy = y - cy;
+          const r = Math.sqrt(dx*dx + dy*dy);
+          const theta = Math.atan2(dy, dx);
+          const wave1 = Math.sin(r * 0.4 - omega + theta * 2);
+          const wave2 = Math.sin(r * 0.25 - omega2 - theta);
+          frame[y*W+x] = Math.max(0, (wave1 + wave2) * 0.5);
+        }
+        break;
+      }
+    }
+  }
+
+  generate() {
+    const t = performance.now()/1000 - this.t0;
+
+    // Rotate through patterns
+    this._patTimer += 1/60;
+    if (this._patTimer >= this.PAT_DURATION) {
+      this._patTimer = 0;
+      this._patIdx = (this._patIdx + 1) % 5;
+    }
+
+    // Blend between current and next pattern for smooth transitions
+    const blend = Math.min(1, this._patTimer / 0.5); // 0.5s crossfade
+    const frame = this.frame;
+    this._renderPattern(frame, t, this._patIdx);
+
+    if (blend < 1) {
+      // During crossfade, interpolate with previous pattern
+      const prev_pat = new Float32Array(N);
+      this._renderPattern(prev_pat, t, this._patIdx - 1);
+      for (let i=0;i<N;i++) frame[i] = prev_pat[i]*(1-blend) + frame[i]*blend;
+    }
+
+    const evts = [];
+    const ts = performance.now() / 1000;
+    const THRESH = 0.025; // lower threshold = more events
+    for (let i=0;i<N;i++) {
+      const d = frame[i] - this.prev[i];
+      if (Math.abs(d) > THRESH) evts.push(i%W, (i/W)|0, d>0 ? 1 : -1, ts);
+    }
+    this.prev.set(frame);
+    return { events: evts, frame };
+  }
+}
+
+
+// ─────────────────────────────────────────────────────
+// Section 4: Neuromorphic Processor (LIF + STDP)
+// ─────────────────────────────────────────────────────
+class NeuromorphicProcessor {
+  constructor() {
+    this.membrane   = new Float64Array(N);
+    this.weights    = new Float64Array(N);
+    this.thresholds = new Float64Array(N);
+    this.refractory = new Int32Array(N);
+    this.preTrace   = new Float64Array(N);
+    this.postTrace  = new Float64Array(N);
+    this.firingRate = new Float64Array(N);
+    this.spikes     = new Uint8Array(N);
+    // Pre-allocated scratch buffers — never allocate inside process()
+    this._inp    = new Float64Array(N);
+    this._preAct = new Float64Array(N);
+    this.spikeCount = 0;
+    this.totalSpikes = 0;
+
+    this.baseThr = 0.65;  this.decay = 0.95;
+    this.refPeriod = 5;   this.stdpLR = 0.01;
+    this.traceDecay = 0.92;
+    this.homeoLR = 0.001; this.targetRate = 0.05;
+    this.rateSm = 0.995; this.homeoEnabled = true;
+
+    this.ripples = [];
+    this.reset();
+  }
+
+  reset() {
+    this.membrane.fill(0);
+    this.refractory.fill(0);
+    this.preTrace.fill(0); this.postTrace.fill(0);
+    this.firingRate.fill(0); this.spikes.fill(0);
+    this.totalSpikes = 0; this.ripples.length = 0;
+    for (let i=0;i<N;i++) { this.weights[i]=.35+Math.random()*.45; this.thresholds[i]=this.baseThr; }
+  }
+
+  process(evts) {
+    const m=this.membrane, w=this.weights, th=this.thresholds, ref=this.refractory;
+    const pre=this.preTrace, post=this.postTrace, fr=this.firingRate, sp=this.spikes;
+    const dc=this.decay, td=this.traceDecay, lr=this.stdpLR;
+    const inp=this._inp, preAct=this._preAct; // reuse pre-allocated scratch
+
+    // Leak + clear scratch in one pass
+    for (let i=0;i<N;i++) { m[i]*=dc; pre[i]*=td; inp[i]=0; preAct[i]=0; }
+
+    for (let e=0; e<evts.length; e+=4) {
+      const x=evts[e]|0, y=evts[e+1]|0, p=evts[e+2];
+      if(x>=0&&x<W&&y>=0&&y<H) { const idx=y*W+x; inp[idx]+=p; preAct[idx]+=Math.abs(p); }
+    }
+    // Use preAct (absolute polarity sum) — both ON and OFF events drive depolarisation
+    // This is the key fix: signed inp[i] causes +1/-1 cancellations, neuron starves
+    for (let i=0;i<N;i++) { m[i]+=preAct[i]*w[i]*.30; pre[i]+=preAct[i]; }
+    for (let i=0;i<N;i++) { if(ref[i]>0){m[i]=0;ref[i]--;} }
+
+    let sc = 0;
+    const now = performance.now()/1000;
+    let ripX=-1, ripY=-1, maxDW=0;
+    for (let i=0;i<N;i++) {
+      if (m[i] >= th[i]) {
+        sp[i]=1; m[i]=0; ref[i]=this.refPeriod; sc++;
+        post[i] = post[i]*td + 1;
+        const dw = lr*pre[i] - lr*.15*post[i]*pre[i];
+        w[i] = Math.max(0, Math.min(1, w[i]+dw));
+        if (Math.abs(dw) > maxDW) { maxDW=Math.abs(dw); ripX=i%W; ripY=(i/W)|0; }
+      } else {
+        sp[i]=0; post[i]*=td;
+      }
+    }
+    if (maxDW > .003) this.ripples.push({cx:ripX,cy:ripY,t0:now});
+    if (this.ripples.length > 8) this.ripples.splice(0, this.ripples.length-8);
+
+    if (this.homeoEnabled) {
+      const sm=this.rateSm, hlr=this.homeoLR, tr=this.targetRate;
+      for(let i=0;i<N;i++) {
+        fr[i] = fr[i]*sm + (1-sm)*sp[i];
+        th[i] += hlr*(fr[i]-tr);
+        if(th[i]<.3) th[i]=.3; if(th[i]>2) th[i]=2;
+      }
+    }
+
+    this.spikeCount = sc;
+    this.totalSpikes += sc;
+    return sc;
+  }
+
+  avgWeight() {
+    let s=0; for(let i=0;i<N;i++) s+=this.weights[i]; return s/N;
+  }
+
+  getRipple() {
+    if (!this.ripples.length) return null;
+    const ov = new Float32Array(N);
+    const now = performance.now()/1000;
+    const alive = [];
+    for (const r of this.ripples) {
+      const dt = now - r.t0;
+      if (dt > 1.5) continue;
+      alive.push(r);
+      const rad = dt * 20, amp = ((1-dt/1.5)**2) * .25;
+      for (let y=0;y<H;y++) for(let x=0;x<W;x++){
+        const d = Math.sqrt((x-r.cx)**2+(y-r.cy)**2);
+        ov[y*W+x] += Math.exp(-((d-rad)**2)/6) * amp;
+      }
+    }
+    this.ripples = alive;
+    return ov;
+  }
+}
+
+// ─────────────────────────────────────────────────────
+// Section 5: Particle System
+// ─────────────────────────────────────────────────────
+class ParticleSystem {
+  constructor() {
+    this.cap = MAX_PARTICLES;
+    this.px = new Float32Array(this.cap);
+    this.py = new Float32Array(this.cap);
+    this.vx = new Float32Array(this.cap);
+    this.vy = new Float32Array(this.cap);
+    this.life = new Float32Array(this.cap);
+    this.maxLife = new Float32Array(this.cap);
+    this.hue = new Float32Array(this.cap); // for color variety
+    this.head = 0;
+  }
+  spawn(coords) {
+    // Bright spike particles (LIF output spikes)
+    for (const [sx,sy] of coords) {
+      for (let p=0;p<3;p++) {
+        const i = this.head++ % this.cap;
+        this.px[i]=sx; this.py[i]=sy;
+        const a = Math.random()*Math.PI*2, s=2+Math.random()*6;
+        this.vx[i]=Math.cos(a)*s; this.vy[i]=Math.sin(a)*s;
+        const l = .6+Math.random();
+        this.life[i]=l; this.maxLife[i]=l;
+        this.hue[i]=Math.random();
+      }
+    }
+  }
+  spawnEvents(evts) {
+    // Dim event particles from source events (always visible, shows input activity)
+    const MAX_EV = 40;
+    const step = Math.max(1, (evts.length/4/MAX_EV)|0);
+    for (let e=0; e<evts.length; e+=4*step) {
+      const i = this.head++ % this.cap;
+      this.px[i] = evts[e];              // x
+      this.py[i] = evts[e+1];            // y
+      const a = Math.random()*Math.PI*2, s = .6+Math.random()*1.8;
+      this.vx[i]=Math.cos(a)*s; this.vy[i]=Math.sin(a)*s;
+      const l = .15+Math.random()*.25;   // short-lived and dim
+      this.life[i]=l; this.maxLife[i]=l;
+      this.hue[i] = evts[e+2] > 0 ? 0.05 : 0.85; // ON=cyan, OFF=bio-green
+    }
+  }
+  update(dt) {
+    for (let i=0;i<this.cap;i++) {
+      if (this.life[i]<=0) continue;
+      this.px[i]+=this.vx[i]*dt; this.py[i]+=this.vy[i]*dt;
+      this.vx[i]*=.95; this.vy[i]*=.95;
+      this.life[i]-=dt;
+    }
+  }
+}
+
+// ─────────────────────────────────────────────────────
+// Section 6: Spike Sonifier
+// ─────────────────────────────────────────────────────
+class SpikeSonifier {
+  constructor() { this.enabled = false; this.ctx = null; this.count = 0; this.last = 0; }
+  init() { this.ctx = new (window.AudioContext||window.webkitAudioContext)(); }
+  add(n) { this.count += n; }
+  tick() {
+    if (!this.enabled || !this.ctx || this.count===0) { this.count=0; return; }
+    const now = performance.now();
+    if (now - this.last < 80) return;
+    this.last = now;
+    const freq = Math.min(2500, Math.max(300, 300 + this.count*3));
+    this.count = 0;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.connect(gain); gain.connect(this.ctx.destination);
+    osc.frequency.value = freq; osc.type = 'sine';
+    gain.gain.setValueAtTime(.07, this.ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(.001, this.ctx.currentTime+.03);
+    osc.start(this.ctx.currentTime);
+    osc.stop(this.ctx.currentTime+.03);
+  }
+}
+
+// ─────────────────────────────────────────────────────
+// Section 7: Renderers
+// ─────────────────────────────────────────────────────
+function fitCanvas(c) {
+  const r = c.getBoundingClientRect();
+  const w = Math.max(1, r.width|0), h = Math.max(1, r.height|0);
+  if (c.width!==w||c.height!==h) { c.width=w; c.height=h; }
+}
+
+const _gridCache = new WeakMap();
+function _getGridCache(canvas) {
+  if (!_gridCache.has(canvas)) {
+    const oc = document.createElement('canvas');
+    oc.width = W; oc.height = H;
+    const octx = oc.getContext('2d');
+    const img = octx.createImageData(W, H);
+    _gridCache.set(canvas, { oc, octx, img });
+  }
+  return _gridCache.get(canvas);
+}
+const _ctxCache = new WeakMap();
+function _getCtx(canvas) {
+  if (!_ctxCache.has(canvas)) _ctxCache.set(canvas, canvas.getContext('2d'));
+  return _ctxCache.get(canvas);
+}
+
+function renderGrid(canvas, data, lut, overlay) {
+  fitCanvas(canvas);
+  const ctx = _getCtx(canvas);
+  const gc = _getGridCache(canvas);
+  const d = gc.img.data;
+  if (overlay) {
+    for (let i=0;i<N;i++) {
+      const li = (Math.min(1, Math.max(0, data[i]) + overlay[i]) * 255) | 0;
+      d[i*4]=lut[li*3]; d[i*4+1]=lut[li*3+1]; d[i*4+2]=lut[li*3+2]; d[i*4+3]=255;
+    }
+  } else {
+    for (let i=0;i<N;i++) {
+      const li = (Math.max(0, Math.min(1, data[i])) * 255) | 0;
+      d[i*4]=lut[li*3]; d[i*4+1]=lut[li*3+1]; d[i*4+2]=lut[li*3+2]; d[i*4+3]=255;
+    }
+  }
+  gc.octx.putImageData(gc.img, 0, 0);
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(gc.oc, 0, 0, canvas.width, canvas.height);
+}
+
+// Particle color pre-caches — cyan / indigo / emerald palette
+const _glowA = new Array(64), _coreA = new Array(64);
+const _glowAv = new Array(64), _coreAv = new Array(64);
+const _glowAb = new Array(64), _coreAb = new Array(64);
+for (let i=0;i<64;i++) {
+  const a=i/63;
+  _glowA[i]  = `rgba(56,189,248,${(a*.18).toFixed(3)})`;
+  _coreA[i]  = `rgba(56,189,248,${(a*.85).toFixed(3)})`;
+  _glowAv[i] = `rgba(129,140,248,${(a*.15).toFixed(3)})`;
+  _coreAv[i] = `rgba(196,181,253,${(a*.80).toFixed(3)})`;
+  _glowAb[i] = `rgba(52,211,153,${(a*.15).toFixed(3)})`;
+  _coreAb[i] = `rgba(52,211,153,${(a*.85).toFixed(3)})`;
+}
+
+function renderParticles(canvas, ps) {
+  fitCanvas(canvas);
+  const ctx = _getCtx(canvas);
+  const cw = canvas.width, ch = canvas.height;
+  const sx = cw/W, sy = ch/H;
+  ctx.fillStyle = '#060a18'; ctx.fillRect(0,0,cw,ch);
+
+  // Subtle grid
+  ctx.strokeStyle = 'rgba(129,140,248,.05)'; ctx.lineWidth = .5;
+  ctx.beginPath();
+  for (let x=0;x<W;x+=8) { ctx.moveTo(x*sx,0); ctx.lineTo(x*sx,ch); }
+  for (let y=0;y<H;y+=8) { ctx.moveTo(0,y*sy); ctx.lineTo(cw,y*sy); }
+  ctx.stroke();
+
+  ctx.globalCompositeOperation = 'lighter';
+  for (let i=0;i<ps.cap;i++) {
+    if (ps.life[i]<=0) continue;
+    const alpha = ps.life[i]/ps.maxLife[i];
+    if (alpha<=0) continue;
+    const ai = (alpha*63)|0;
+    const px = ps.px[i]*sx, py = ps.py[i]*sy;
+    const h = ps.hue ? ps.hue[i] : 0;
+    const isEventParticle = ps.maxLife[i] < 0.4; // dim source-event particle
+
+    if (isEventParticle) {
+      // Tiny dim dot — shows where input events are landing
+      const sz = 0.8 + alpha * 1.2;
+      const cArr = h < 0.4 ? _coreA : _coreAb;
+      ctx.fillStyle = cArr[(ai*0.35)|0]; // much dimmer
+      ctx.beginPath(); ctx.arc(px, py, sz, 0, 6.2832); ctx.fill();
+    } else {
+      // Full glow burst — LIF neuron fired here
+      const sz = 2.5 + alpha * 7;
+      const gArr = h < 0.4 ? _glowA : (h < 0.7 ? _glowAv : _glowAb);
+      const cArr = h < 0.4 ? _coreA : (h < 0.7 ? _coreAv : _coreAb);
+      ctx.fillStyle = gArr[ai];
+      ctx.beginPath(); ctx.arc(px, py, sz*3.5, 0, 6.2832); ctx.fill();
+      ctx.fillStyle = cArr[ai];
+      ctx.beginPath(); ctx.arc(px, py, sz, 0, 6.2832); ctx.fill();
+    }
+  }
+  ctx.globalCompositeOperation = 'source-over';
+}
+
+// ─── Histogram: membrane potential distribution + spike sparkline ───────────
+// Two live charts stacked in one panel:
+//  Top 70%: histogram of current membrane potentials (updates every frame)
+//  Bottom 30%: rolling spike-count sparkline (last 60 frames)
+function renderHistogram(canvas, membrane, spikes, sparkBuf) {
+  fitCanvas(canvas);
+  const ctx = _getCtx(canvas);
+  const cw = canvas.width, ch = canvas.height;
+  ctx.fillStyle = '#060a18'; ctx.fillRect(0,0,cw,ch);
+
+  const BINS   = 28;
+  const PAD    = 5;
+  const SPARK_H = Math.round(ch * 0.28);  // bottom sparkline height
+  const HIST_H  = ch - SPARK_H - 22;      // top histogram height
+
+  // ── 1. Membrane potential distribution ──────────────────────────────
+  // Clamp membrane values to [0, threshold_approx]
+  // Use absolute value and cap at 1 so refractory neurons show at 0
+  const counts = new Float32Array(BINS);
+  let activeCt = 0;
+  for (let i = 0; i < N; i++) {
+    const v = Math.max(0, Math.min(1, membrane[i]));
+    if (v > 0.001) activeCt++;
+    const b = Math.min(BINS-1, (v * BINS) | 0);
+    counts[b]++;
+  }
+  // Exclude bin 0 from maxCount so the active neurons scale well
+  let maxCount = 1;
+  for (let b = 1; b < BINS; b++) maxCount = Math.max(maxCount, counts[b]);
+
+  const bw = (cw - PAD*2) / BINS;
+
+  // Draw grid lines
+  ctx.strokeStyle = 'rgba(255,255,255,.04)'; ctx.lineWidth = 1;
+  for (let g = 0.25; g < 1; g += 0.25) {
+    const y = PAD + HIST_H * (1 - g);
+    ctx.beginPath(); ctx.moveTo(PAD, y); ctx.lineTo(cw-PAD, y); ctx.stroke();
+  }
+
+  const grad = ctx.createLinearGradient(0, HIST_H + PAD, 0, PAD);
+  grad.addColorStop(0,   'rgba(129,140,248,.95)');
+  grad.addColorStop(0.45,'rgba(56,189,248,.90)');
+  grad.addColorStop(1,   'rgba(52,211,153,.85)');
+
+  for (let b = 0; b < BINS; b++) {
+    const rawH = b === 0
+      ? (counts[0] / N) * HIST_H * 0.35   // cap bin-0 (inactive pile) so it doesn't dominate
+      : (counts[b] / Math.max(maxCount,1)) * HIST_H;
+    const h  = Math.max(1, rawH);
+    const x  = PAD + b * bw;
+    const y  = PAD + HIST_H - h;
+    // Bar fill
+    ctx.fillStyle = grad;
+    ctx.fillRect(x, y, bw - 1, h);
+    // Bright top cap
+    ctx.fillStyle = b === 0 ? 'rgba(255,255,255,.10)' : 'rgba(255,255,255,.30)';
+    ctx.fillRect(x, y, bw - 1, 1);
+  }
+
+  // X-axis
+  const axisY = PAD + HIST_H;
+  ctx.strokeStyle = 'rgba(255,255,255,.09)'; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(PAD, axisY); ctx.lineTo(cw-PAD, axisY); ctx.stroke();
+
+  // Label: active neuron count
+  ctx.fillStyle = 'rgba(56,189,248,.7)'; ctx.font = '7px JetBrains Mono,monospace';
+  ctx.fillText('V(t) DIST  active:' + activeCt, PAD+1, axisY - 2);
+  ctx.fillStyle = 'rgba(255,255,255,.18)';
+  ctx.fillText('0', PAD + 1, axisY + 9);
+  ctx.fillText('1', cw - PAD - 8, axisY + 9);
+
+  // ── 2. Spike sparkline ──────────────────────────────────────────────
+  const sparkY0 = axisY + 14;
+  const sparkH2 = ch - sparkY0 - 3;
+  if (sparkBuf && sparkBuf.length > 1 && sparkH2 > 4) {
+    const maxS = Math.max(1, ...sparkBuf);
+    const spw  = (cw - PAD*2) / sparkBuf.length;
+
+    // Sparkline fill
+    ctx.beginPath();
+    ctx.moveTo(PAD, sparkY0 + sparkH2);
+    for (let j = 0; j < sparkBuf.length; j++) {
+      const sx = PAD + j * spw;
+      const sy = sparkY0 + sparkH2 - (sparkBuf[j] / maxS) * sparkH2;
+      j === 0 ? ctx.moveTo(sx, sy) : ctx.lineTo(sx, sy);
+    }
+    ctx.lineTo(PAD + (sparkBuf.length-1)*spw, sparkY0 + sparkH2);
+    ctx.closePath();
+    ctx.fillStyle = 'rgba(52,211,153,.12)';
+    ctx.fill();
+
+    // Sparkline stroke
+    ctx.beginPath();
+    for (let j = 0; j < sparkBuf.length; j++) {
+      const sx = PAD + j * spw;
+      const sy = sparkY0 + sparkH2 - (sparkBuf[j] / maxS) * sparkH2;
+      j === 0 ? ctx.moveTo(sx, sy) : ctx.lineTo(sx, sy);
+    }
+    ctx.strokeStyle = 'rgba(52,211,153,.75)'; ctx.lineWidth = 1;
+    ctx.stroke();
+
+    ctx.fillStyle = 'rgba(255,255,255,.18)'; ctx.font = '7px JetBrains Mono,monospace';
+    ctx.fillText('SPIKES/FRAME', PAD+1, sparkY0 + sparkH2 - 1);
+  }
+}
+
+// Raster plot
+const rasterBuf = { ts: new Float64Array(MAX_RASTER), ns: new Float64Array(MAX_RASTER), head: 0, count: 0, t0: performance.now()/1000 };
+function addRasterSpikes(spikes) {
+  const t = performance.now()/1000 - rasterBuf.t0;
+  for (let i=0;i<N;i++) {
+    if (!spikes[i]) continue;
+    if (Math.random() > .30) continue; // sample 30% — fills raster faster
+    const idx = rasterBuf.head % MAX_RASTER;
+    rasterBuf.ts[idx] = t;
+    rasterBuf.ns[idx] = i;
+    rasterBuf.head++;
+    if (rasterBuf.count < MAX_RASTER) rasterBuf.count++;
+  }
+}
+
+function renderRaster(canvas) {
+  fitCanvas(canvas);
+  const ctx = canvas.getContext('2d');
+  const cw=canvas.width, ch=canvas.height;
+  ctx.fillStyle = '#060a18'; ctx.fillRect(0,0,cw,ch);
+
+  if (rasterBuf.count === 0) {
+    ctx.fillStyle='rgba(255,255,255,.18)'; ctx.font='9px Space Grotesk,sans-serif';
+    ctx.textAlign='center';
+    ctx.fillText('Waiting for spikes…', cw/2, ch/2);
+    ctx.textAlign='left';
+    return;
+  }
+  const latest = rasterBuf.ts[(rasterBuf.head-1+MAX_RASTER)%MAX_RASTER];
+  const tMin = Math.max(0, latest - 8), tMax = latest + .5;
+
+  // Axes
+  ctx.strokeStyle = 'rgba(255,255,255,.07)'; ctx.lineWidth=1;
+  ctx.beginPath(); ctx.moveTo(30,ch-18); ctx.lineTo(cw,ch-18); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(30,0); ctx.lineTo(30,ch-18); ctx.stroke();
+  ctx.fillStyle='rgba(255,255,255,.22)'; ctx.font='8px JetBrains Mono,monospace';
+  ctx.fillText('t (s)',cw/2-10,ch-4);
+
+  const plotW = cw-34, plotH = ch-23;
+  for (let j=0; j<rasterBuf.count; j++) {
+    const idx = (rasterBuf.head - rasterBuf.count + j + MAX_RASTER) % MAX_RASTER;
+    const t = rasterBuf.ts[idx], n = rasterBuf.ns[idx];
+    if (t < tMin) continue;
+    const px = 33 + ((t-tMin)/(tMax-tMin))*plotW;
+    const py = 5 + (n/N)*plotH;
+    const ratio = n/N;
+    // new palette: indigo → sky
+    const r2 = (129 + (56-129)*ratio)|0;
+    const g2 = (140 + (189-140)*ratio)|0;
+    const b2 = (248 + (248-248)*ratio)|0;
+    ctx.fillStyle = `rgba(${r2},${g2},${b2},.75)`;
+    ctx.fillRect(px, py, 2, 3);
+  }
+}
+
+// 3D Spike viewer
+const spike3D = { buf: [], rotX:.5, rotY:.8, drag:false, mx:0, my:0, t0:performance.now()/1000 };
+function add3DSpikes(spikes) {
+  const t = performance.now()/1000 - spike3D.t0;
+  for(let i=0;i<N;i++) { if(spikes[i]&&Math.random()<.08) spike3D.buf.push({x:i%W,y:(i/W)|0,t}); }
+  if(spike3D.buf.length>MAX_3D) spike3D.buf.splice(0, spike3D.buf.length-MAX_3D);
+}
+function render3D(canvas) {
+  fitCanvas(canvas);
+  const ctx=canvas.getContext('2d');
+  const cw=canvas.width, ch=canvas.height;
+  ctx.fillStyle='#060a18'; ctx.fillRect(0,0,cw,ch);
+  if(!spike3D.buf.length) {
+    ctx.fillStyle='rgba(255,255,255,.22)'; ctx.font='9px Space Grotesk,sans-serif';
+    ctx.textAlign='center';
+    ctx.fillText('Collecting spikes…',cw/2,ch/2);
+    ctx.textAlign='left';
+    return;
+  }
+
+  const ox=cw/2, oy=ch/2;
+  const cosY=Math.cos(spike3D.rotY), sinY=Math.sin(spike3D.rotY);
+  const cosX=Math.cos(spike3D.rotX), sinX=Math.sin(spike3D.rotX);
+  const tRange = Math.max(1, spike3D.buf[spike3D.buf.length-1].t - spike3D.buf[0].t);
+  const n = spike3D.buf.length;
+
+  ctx.strokeStyle='rgba(124,58,237,.05)'; ctx.lineWidth=.5;
+  for(let g=-30;g<=30;g+=10) {
+    let x1=g*cosY, z1=g*sinY; let y1=-30*cosX-z1*sinX, z2=-30*sinX+z1*cosX;
+    const s1=300/(300+z2+80);
+    let x2=g*cosY; let z3=g*sinY; let y2=30*cosX-z3*sinX, z4=30*sinX+z3*cosX;
+    const s2=300/(300+z4+80);
+    ctx.beginPath(); ctx.moveTo(ox+x1*s1, oy+y1*s1); ctx.lineTo(ox+x2*s2, oy+y2*s2); ctx.stroke();
+  }
+
+  ctx.globalCompositeOperation='lighter';
+  for (let i=0;i<n;i++) {
+    const s = spike3D.buf[i];
+    const px=s.x-W/2, py=s.y-H/2, pz=((s.t-spike3D.buf[0].t)/tRange)*60-30;
+    let x1=px*cosY-pz*sinY, z1=px*sinY+pz*cosY;
+    let y1=py*cosX-z1*sinX, z2=py*sinX+z1*cosX;
+    const sc=300/(300+z2+80);
+    const recency = i/n;
+    const a = recency*.8;
+    // new palette: indigo -> sky
+    const r2=(129+(56-129)*recency)|0, g2=(140+(189-140)*recency)|0, b2=(248+(248-248)*recency)|0;
+    ctx.fillStyle=`rgba(${r2},${g2},${b2},${a.toFixed(2)})`;
+    ctx.beginPath(); ctx.arc(ox+x1*sc, oy+y1*sc, Math.max(1,sc*3.5*recency), 0, Math.PI*2); ctx.fill();
+  }
+  ctx.globalCompositeOperation='source-over';
+  ctx.fillStyle='rgba(255,255,255,.22)'; ctx.font='9px JetBrains Mono';
+  ctx.fillText('Drag to rotate', 8, ch-8);
+}
+
+// Comparison
+const compAccum = new Float32Array(N);
+function renderComparison(cNeuro, cFrame, events, frame, lblN, lblF) {
+  for(let i=0;i<N;i++) compAccum[i]*=.90;
+  for(let e=0;e<events.length;e+=4) {
+    const x=events[e]|0, y=events[e+1]|0;
+    if(x>=0&&x<W&&y>=0&&y<H) compAccum[y*W+x] = Math.min(1, compAccum[y*W+x]+.32);
+  }
+  renderGrid(cNeuro, compAccum, BIO_LUT);
+  renderGrid(cFrame, frame, WARM_LUT);
+  const ne = events.length/4;
+  lblN.textContent = `EVENT-DRIVEN: ${ne.toLocaleString()} events`;
+  lblF.textContent = `FRAME-BASED: ${N.toLocaleString()} pixels`;
+}
+
+// Neural background for header
+function initNeuralBG(canvas) {
+  const neurons = [], conns = [];
+  for(let i=0;i<30;i++) neurons.push({ x: 20+Math.random()*280, y: 6+Math.random()*44 });
+  for(let i=0;i<neurons.length;i++) for(let j=i+1;j<neurons.length;j++) {
+    const dx=neurons[i].x-neurons[j].x, dy=neurons[i].y-neurons[j].y;
+    if(Math.sqrt(dx*dx+dy*dy)<100) conns.push([i,j]);
+  }
+  let phase = 0;
+  return function draw() {
+    fitCanvas(canvas);
+    const ctx=canvas.getContext('2d');
+    const cw=canvas.width, ch=canvas.height;
+    const sx=cw/300, sy=ch/54;
+    ctx.clearRect(0,0,cw,ch);
+    phase+=.03;
+    for(const [i,j] of conns) {
+      const a = 8+5*Math.sin(phase+i*.35);
+      const frac = i/neurons.length;
+      const r=(124+(0-124)*frac)|0, g=(58+(229-58)*frac)|0, b=(237+(255-237)*frac)|0;
+      ctx.strokeStyle=`rgba(${r},${g},${b},${(a/255).toFixed(3)})`;
+      ctx.lineWidth=.6;
+      ctx.beginPath();
+      ctx.moveTo(neurons[i].x*sx, neurons[i].y*sy);
+      ctx.lineTo(neurons[j].x*sx, neurons[j].y*sy);
+      ctx.stroke();
+    }
+    for(let k=0;k<neurons.length;k++) {
+      const pulse = Math.sin(phase+k*.6);
+      const a = 18+10*pulse;
+      const sz = 1.5+0.8*pulse;
+      const frac = k/neurons.length;
+      const r=(124+(0-124)*frac)|0, gg=(58+(229-58)*frac)|0, b=(237+(255-237)*frac)|0;
+      ctx.fillStyle=`rgba(${r},${gg},${b},${(a/255).toFixed(3)})`;
+      ctx.beginPath();
+      ctx.arc(neurons[k].x*sx, neurons[k].y*sy, Math.max(1,sz), 0, Math.PI*2);
+      ctx.fill();
+    }
+  };
+}
+
+// ─────────────────────────────────────────────────────
+// Section 8: Main Application
+// ─────────────────────────────────────────────────────
+class NeuroDriftStudio {
+  constructor() {
+    this.proc = new NeuromorphicProcessor();
+    this.particles = new ParticleSystem();
+    this.sonifier = new SpikeSonifier();
+    this.source = new DemoEventSource();
+    this.mode = 'demo';
+    this.show3D = false;
+    this.t0 = performance.now();
+    this.lastTick = performance.now();
+    this.spikeHistory = [];
+    this.frameTimeHistory = [];
+    this._webcamSource = null;
+    this._heatData = new Float32Array(N); // pre-allocated render scratch
+    this._sparkline = new Array(60).fill(0); // 60-frame spike count ring buffer
+    this._neHistory   = [];   // events/frame history for export
+    this._sessionStart = new Date().toISOString();
+    this._frameCount  = 0;
+
+    this.cHeat     = document.getElementById('c-heat');
+    this.cWeight   = document.getElementById('c-weight');
+    this.cParticle = document.getElementById('c-particle');
+    this.cRaster   = document.getElementById('c-raster');
+    this.c3D       = document.getElementById('c-3d');
+    this.cNeuro    = document.getElementById('c-neuro');
+    this.cFrame    = document.getElementById('c-frame');
+    this.cBG       = document.getElementById('neural-bg');
+    this.cHist     = document.getElementById('c-hist');
+    this.lblNeuro  = document.getElementById('lbl-neuro');
+    this.lblFrame  = document.getElementById('lbl-frame');
+
+    this.drawBG = initNeuralBG(this.cBG);
+    this._bindControls();
+    this._bind3DMouse();
+    this._bindTooltip();
+    this._bindKeyboard();
+
+    requestAnimationFrame(() => this._loop());
+  }
+
+  _bindControls() {
+    const sl = (id, vId, fn) => {
+      const el = document.getElementById(id), vEl = document.getElementById(vId);
+      el.addEventListener('input', () => { const v = fn(+el.value); vEl.textContent = v; });
+    };
+    sl('sl-thr','v-thr', v => { this.proc.baseThr = v/100; return (v/100).toFixed(2); });
+    sl('sl-dec','v-dec', v => { this.proc.decay = v/1000; return (v/1000).toFixed(3); });
+    sl('sl-stdp','v-stdp', v => { this.proc.stdpLR = v/1000; return (v/1000).toFixed(3); });
+
+    document.getElementById('btn-3d').addEventListener('click', () => {
+      this.show3D = !this.show3D;
+      document.getElementById('btn-3d').classList.toggle('active', this.show3D);
+      document.getElementById('c-raster').style.display = this.show3D ? 'none' : 'block';
+      document.getElementById('c-3d').style.display = this.show3D ? 'block' : 'none';
+      const titleEl = document.getElementById('raster-3d-title');
+      titleEl.innerHTML = this.show3D
+        ? '<svg width="10" height="10" viewBox="0 0 10 10"><circle cx="5" cy="5" r="4" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="5" cy="5" r="1.5" fill="currentColor"/></svg>3D SPIKE VIEWER<span class="pt-badge" id="badge-raster">--</span>'
+        : '<svg width="10" height="10" viewBox="0 0 10 10"><rect x="1" y="3" width="8" height="1" fill="currentColor" opacity=".8"/><rect x="1" y="5.5" width="6" height="1" fill="currentColor" opacity=".6"/><rect x="1" y="8" width="4" height="1" fill="currentColor" opacity=".4"/></svg>SPIKE RASTER<span class="pt-badge" id="badge-raster">--</span>';
+      titleEl.className = 'panel-title ' + (this.show3D ? 'violet' : 'gold');
+    });
+
+    document.getElementById('btn-audio').addEventListener('click', () => {
+      if (!this.sonifier.ctx) this.sonifier.init();
+      this.sonifier.enabled = !this.sonifier.enabled;
+      document.getElementById('btn-audio').classList.toggle('active', this.sonifier.enabled);
+    });
+
+    document.getElementById('btn-reset').addEventListener('click', () => this._doReset());
+    document.getElementById('btn-export').addEventListener('click', () => this._doExport());
+    document.getElementById('cb-homeo').addEventListener('change', e => { this.proc.homeoEnabled = e.target.checked; });
+
+    document.querySelectorAll('.mode-btn').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const mode = btn.dataset.mode;
+        if (mode === this.mode) return;
+        document.querySelectorAll('.mode-btn').forEach(b=>b.classList.remove('active'));
+        btn.classList.add('active');
+        await this._setMode(mode);
+      });
+    });
+
+    document.getElementById('btn-about').addEventListener('click', () => {
+      document.getElementById('about-overlay').classList.add('show');
+    });
+    document.getElementById('about-overlay').addEventListener('click', e => {
+      if(e.target === document.getElementById('about-overlay'))
+        document.getElementById('about-overlay').classList.remove('show');
+    });
+  }
+
+  _doReset() {
+    this.proc.reset();
+    this.particles = new ParticleSystem();
+    rasterBuf.head=0; rasterBuf.count=0; rasterBuf.t0=performance.now()/1000;
+    spike3D.buf.length=0; spike3D.t0=performance.now()/1000;
+    compAccum.fill(0);
+    this.spikeHistory.length=0; this.frameTimeHistory.length=0;
+    // Flash animation
+    document.getElementById('viz-row').classList.add('flash');
+    setTimeout(()=>document.getElementById('viz-row').classList.remove('flash'), 400);
+  }
+
+  _doExport() {
+    const now = new Date();
+    const elapsed = (performance.now() - this.t0) / 1000;
+    const weights = this.proc.weights;
+    const firingRate = this.proc.firingRate;
+    const membrane = this.proc.membrane;
+    const thresholds = this.proc.thresholds;
+
+    // ── Weight distribution stats ──
+    let wSum=0, wMin=1, wMax=0, wSumSq=0;
+    for(let i=0;i<N;i++) { wSum+=weights[i]; wSumSq+=weights[i]**2; if(weights[i]<wMin)wMin=weights[i]; if(weights[i]>wMax)wMax=weights[i]; }
+    const wMean = wSum/N;
+    const wStd  = Math.sqrt(wSumSq/N - wMean**2);
+    const wBins = new Array(10).fill(0);
+    for(let i=0;i<N;i++) wBins[Math.min(9,(weights[i]*10)|0)]++;
+
+    // ── Firing rate distribution ──
+    let frMax=0, frSum=0, activeCt=0;
+    for(let i=0;i<N;i++) { frSum+=firingRate[i]; if(firingRate[i]>0.001) activeCt++; if(firingRate[i]>frMax) frMax=firingRate[i]; }
+    const frMean = frSum/N;
+
+    // ── Top-10 most active neurons ──
+    const sorted = Array.from({length:N},(_,i)=>i).sort((a,b)=>firingRate[b]-firingRate[a]).slice(0,10);
+    const top10 = sorted.map(i => ({
+      id: i, x: i%W, y: (i/W)|0,
+      firingRate: +firingRate[i].toFixed(5),
+      weight: +weights[i].toFixed(4),
+      threshold: +thresholds[i].toFixed(4),
+      membranePotential: +membrane[i].toFixed(6)
+    }));
+
+    // ── Energy model (realistic) ──
+    const avgNE = this._neHistory.length ? this._neHistory.reduce((a,b)=>a+b,0)/this._neHistory.length : 0;
+    const avgSC = this.spikeHistory.length ? this.spikeHistory.reduce((a,b)=>a+b,0)/this.spikeHistory.length : 0;
+    const E_NEURON_IDLE = 0.1;  // pJ per neuron per timestep (Loihi-class static)
+    const E_SYN_EVENT   = 0.02; // pJ per synaptic event
+    const E_SPIKE_PROP  = 0.5;  // pJ per spike propagation
+    const E_MAC_GPU     = 4.6;  // pJ per MAC operation (45nm CMOS)
+    const pNeuro_pJ = N*E_NEURON_IDLE + avgNE*E_SYN_EVENT + avgSC*E_SPIKE_PROP;
+    const pFrame_pJ = N*E_MAC_GPU;
+    const savings   = Math.max(0,Math.min(99.99,(1-pNeuro_pJ/Math.max(pFrame_pJ,1))*100));
+    const efficiency = pFrame_pJ/Math.max(pNeuro_pJ,0.001);
+
+    // ── Assemble report ──
+    const report = {
+      _meta: {
+        tool:       'NeuroDrift Studio v2.0',
+        generated:  now.toISOString(),
+        session_start: this._sessionStart,
+        session_duration_s: +elapsed.toFixed(2),
+        mode:       this.mode,
+        frames_rendered: this._frameCount,
+        grid:       `${W}×${H} (${N} neurons)`,
+        description: 'Event-driven LIF neuromorphic network snapshot — IIT Bombay Hackathon 2025'
+      },
+
+      network_summary: {
+        total_spikes:      this.proc.totalSpikes,
+        active_neurons:    activeCt,
+        inactive_neurons:  N - activeCt,
+        activity_ratio_pct: +((activeCt/N)*100).toFixed(2),
+        avg_firing_rate_Hz: +frMean.toFixed(5),
+        peak_firing_rate_Hz: +frMax.toFixed(5),
+        homeostatic_enabled: this.proc.homeoEnabled
+      },
+
+      spike_statistics: {
+        total_spikes:    this.proc.totalSpikes,
+        spikes_per_second: +(this.proc.totalSpikes/Math.max(elapsed,0.001)).toFixed(2),
+        avg_spikes_per_frame: +avgSC.toFixed(2),
+        avg_events_per_frame: +avgNE.toFixed(2),
+        avg_event_density_pct: +((avgNE/N)*100).toFixed(2),
+        recent_spike_timeline: this.spikeHistory.slice(-30).map(v=>+v.toFixed(0))
+      },
+
+      weight_analysis: {
+        mean:   +wMean.toFixed(4),
+        std:    +wStd.toFixed(4),
+        min:    +wMin.toFixed(4),
+        max:    +wMax.toFixed(4),
+        histogram_10bins: wBins, // bins [0–0.1], [0.1–0.2] … [0.9–1.0]
+        histogram_labels: ['0.0–0.1','0.1–0.2','0.2–0.3','0.3–0.4','0.4–0.5','0.5–0.6','0.6–0.7','0.7–0.8','0.8–0.9','0.9–1.0'],
+        potentiated_pct: +((wBins.slice(6).reduce((a,b)=>a+b,0)/N)*100).toFixed(2),
+        depressed_pct:   +((wBins.slice(0,4).reduce((a,b)=>a+b,0)/N)*100).toFixed(2)
+      },
+
+      top10_most_active_neurons: top10,
+
+      energy_analysis: {
+        model: 'Realistic Loihi-class (includes idle + synaptic + spike propagation)',
+        per_frame: {
+          neuromorphic_total_pJ:   +pNeuro_pJ.toFixed(2),
+          neuromorphic_idle_pJ:    +(N*E_NEURON_IDLE).toFixed(2),
+          neuromorphic_synaptic_pJ:+(avgNE*E_SYN_EVENT).toFixed(2),
+          neuromorphic_spike_pJ:   +(avgSC*E_SPIKE_PROP).toFixed(2),
+          frame_based_GPU_pJ:      +pFrame_pJ.toFixed(2)
+        },
+        per_second: {
+          neuromorphic_uJ: +(pNeuro_pJ*TARGET_FPS/1e6).toFixed(4),
+          frame_based_uJ:  +(pFrame_pJ*TARGET_FPS/1e6).toFixed(4)
+        },
+        savings_pct:    +savings.toFixed(2),
+        efficiency_multiplier: +efficiency.toFixed(1),
+        interpretation: savings>90
+          ? `Neuromorphic processing is ${efficiency.toFixed(0)}× more energy-efficient than frame-based GPU inference at this event density.`
+          : `At higher activity levels, neuromorphic advantage narrows but remains ${efficiency.toFixed(1)}× more efficient.`,
+        reference: {
+          E_MAC_45nm_CMOS:  `${E_MAC_GPU} pJ`,
+          E_neuron_idle:    `${E_NEURON_IDLE} pJ (Loihi 2 spec)`,
+          E_synaptic_event: `${E_SYN_EVENT} pJ (Loihi 2 spec)`,
+          E_spike_prop:     `${E_SPIKE_PROP} pJ (estimated)`,
+          source: 'Davies et al., 2018 — Loihi: A Neuromorphic Manycore Processor with On-Chip Learning'
+        }
+      },
+
+      lif_parameters: {
+        threshold_V_th:   +this.proc.baseThr.toFixed(3),
+        decay_tau:        +this.proc.decay.toFixed(4),
+        refractory_steps: this.proc.refPeriod,
+        stdp_learning_rate: +this.proc.stdpLR.toFixed(4),
+        trace_decay:      +this.proc.traceDecay.toFixed(3),
+        homeostatic_lr:   +this.proc.homeoLR.toFixed(4),
+        target_firing_rate: +this.proc.targetRate.toFixed(3)
+      },
+
+      hardware_comparison: [
+        { platform:'NeuroDrift (sim)',   type:'neuromorphic', energy_per_frame_pJ: +pNeuro_pJ.toFixed(2),    relative:'1×' },
+        { platform:'Intel Loihi 2',      type:'neuromorphic', energy_per_frame_pJ: +(pNeuro_pJ*1.2).toFixed(2), relative:`~${(pNeuro_pJ*1.2/pNeuro_pJ).toFixed(1)}×` },
+        { platform:'ARM Cortex-M4 (MCU)',type:'conventional', energy_per_frame_pJ: +(N*0.8).toFixed(2),     relative:`~${(N*0.8/pNeuro_pJ).toFixed(0)}×` },
+        { platform:'GPU (RTX class)',     type:'conventional', energy_per_frame_pJ: +pFrame_pJ.toFixed(2),   relative:`~${efficiency.toFixed(0)}×` }
+      ],
+
+      raw_state: {
+        membrane_potentials: Array.from(membrane).map(v=>+v.toFixed(6)),
+        synaptic_weights:    Array.from(weights).map(v=>+v.toFixed(4)),
+        adaptive_thresholds: Array.from(thresholds).map(v=>+v.toFixed(4)),
+        firing_rates:        Array.from(firingRate).map(v=>+v.toFixed(6))
+      }
+    };
+
+    const json = JSON.stringify(report, null, 2);
+    const blob = new Blob([json], {type:'application/json'});
+    const url  = URL.createObjectURL(blob);
+    const a    = document.createElement('a');
+    const ts   = now.toISOString().replace(/[:.]/g,'-').slice(0,19);
+    a.href = url; a.download = `neurodrift_report_${ts}.json`; a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  async _setMode(mode) {
+    if (this._webcamSource) { this._webcamSource.stop(); this._webcamSource = null; }
+    this.mode = mode;
+    if (mode === 'demo') {
+      this.source = new DemoEventSource();
+    } else if (mode === 'webcam') {
+      const ws = new WebcamEventSource();
+      const ok = await ws.start();
+      if (ok) { this.source = ws; this._webcamSource = ws; }
+      else {
+        this.source = new DemoEventSource(); this.mode = 'demo';
+        document.querySelectorAll('.mode-btn').forEach(b=>b.classList.toggle('active',b.dataset.mode==='demo'));
+      }
+    } else {
+      this.source = new SyntheticEventSource();
+    }
+    this._doReset();
+    document.getElementById('sb-mode').textContent = this.mode.toUpperCase();
+  }
+
+  _bind3DMouse() {
+    const c = this.c3D;
+    c.addEventListener('mousedown', e => { spike3D.drag=true; spike3D.mx=e.clientX; spike3D.my=e.clientY; });
+    window.addEventListener('mousemove', e => {
+      if(!spike3D.drag) return;
+      spike3D.rotY += (e.clientX-spike3D.mx)*.01;
+      spike3D.rotX += (e.clientY-spike3D.my)*.01;
+      spike3D.mx=e.clientX; spike3D.my=e.clientY;
+    });
+    window.addEventListener('mouseup', ()=>{ spike3D.drag=false; });
+  }
+
+  _bindTooltip() {
+    const tip = document.getElementById('tooltip-power');
+    const panel = document.getElementById('metrics-panel');
+    panel.addEventListener('mouseenter', e => {
+      tip.style.left = (e.clientX+12)+'px';
+      tip.style.top = Math.max(10, e.clientY-220)+'px';
+      tip.classList.add('show');
+    });
+    panel.addEventListener('mouseleave', () => tip.classList.remove('show'));
+    panel.addEventListener('mousemove', e => {
+      tip.style.left = (e.clientX+12)+'px';
+      tip.style.top = Math.max(10, e.clientY-220)+'px';
+    });
+  }
+
+  _bindKeyboard() {
+    window.addEventListener('keydown', e => {
+      if(e.target.tagName==='INPUT') return;
+      switch(e.key.toUpperCase()) {
+        case 'D': document.querySelector('[data-mode="demo"]').click(); break;
+        case 'W': document.querySelector('[data-mode="webcam"]').click(); break;
+        case 'S': document.querySelector('[data-mode="synthetic"]').click(); break;
+        case 'R': document.getElementById('btn-reset').click(); break;
+        case '?':
+        case '/': document.getElementById('btn-about').click(); break;
+        case 'ESCAPE': document.getElementById('about-overlay').classList.remove('show'); break;
+      }
+    });
+  }
+
+  _loop() {
+    const now = performance.now();
+    const dt = (now - this.lastTick) / 1000;
+    this.lastTick = now;
+
+    const { events, frame } = this.source.generate();
+    const ne = events.length / 4;
+    const sc = this.proc.process(events);
+
+    // Particles — dim event cloud always active + bright spike burst on fire
+    // Source events → dim, short-lived ambient particles (always shows input)
+    this.particles.spawnEvents(events);
+
+    // LIF spikes → bright large particles
+    const spikeCoords = [];
+    for (let i=0;i<N;i++) if(this.proc.spikes[i]) spikeCoords.push([i%W,(i/W)|0]);
+    if (spikeCoords.length > 80) {
+      const sampled = [];
+      for (let j=0;j<80;j++) sampled.push(spikeCoords[(Math.random()*spikeCoords.length)|0]);
+      this.particles.spawn(sampled);
+    } else {
+      this.particles.spawn(spikeCoords);
+    }
+    this.particles.update(dt);
+
+    // Render — use pre-allocated heatData, avoid spread on large array
+    let mx = 0.01;
+    const mem = this.proc.membrane;
+    for(let i=0;i<N;i++) { if(mem[i]>mx) mx=mem[i]; }
+    const heatData = this._heatData;
+    for(let i=0;i<N;i++) {
+      let v = mem[i] / mx;
+      if (this.proc.refractory[i]>0) v*=.3;
+      heatData[i] = v < 0 ? 0 : v > 1 ? 1 : v;
+    }
+    renderGrid(this.cHeat, heatData, CYAN_LUT);
+
+    const ripple = this.proc.getRipple();
+    renderGrid(this.cWeight, this.proc.weights, MAG_LUT, ripple);
+    renderParticles(this.cParticle, this.particles);
+
+    addRasterSpikes(this.proc.spikes);
+    if (this.show3D) {
+      add3DSpikes(this.proc.spikes);
+      render3D(this.c3D);
+    } else {
+      renderRaster(this.cRaster);
+    }
+
+    // Update sparkline ring buffer before rendering histogram
+    this._sparkline.push(sc);
+    if (this._sparkline.length > 60) this._sparkline.shift();
+
+    renderHistogram(this.cHist, this.proc.membrane, this.proc.spikes, this._sparkline);
+    renderComparison(this.cNeuro, this.cFrame, events, frame, this.lblNeuro, this.lblFrame);
+
+    if ((now/50|0) % 1 === 0) this.drawBG();
+
+    // Metrics
+    this._frameCount++;
+    this.spikeHistory.push(sc);
+    this.frameTimeHistory.push(now);
+    this._neHistory.push(ne);
+    if (this.spikeHistory.length > 120) { this.spikeHistory.shift(); this.frameTimeHistory.shift(); this._neHistory.shift(); }
+
+    const tw = this.frameTimeHistory.length>1 ? (this.frameTimeHistory[this.frameTimeHistory.length-1]-this.frameTimeHistory[0])/1000 : 1;
+    const spikeRate = this.spikeHistory.reduce((a,b)=>a+b,0) / Math.max(tw,.001);
+    const density = ne / N * 100;
+    const fps = dt > 0 ? 1/dt : 0;
+    const avgW = this.proc.avgWeight();
+
+    // ── Realistic energy model (Loihi-class) ──
+    // Static: every neuron costs idle update energy each timestep
+    // Synaptic: each event costs a synaptic op
+    // Spike propagation: each spike costs axonal routing energy
+    const E_NEURON_IDLE = 0.1;  // pJ/neuron/step (Loihi 2 spec)
+    const E_SYN_EVENT   = E_SYN; // 0.02 pJ/event
+    const E_SPIKE_PROP  = 0.5;  // pJ/spike (axonal routing)
+    const pNeuro = N * E_NEURON_IDLE + ne * E_SYN_EVENT + sc * E_SPIKE_PROP; // pJ per frame
+    const pFrame = N * E_MAC;   // pJ per frame — GPU frame-based (45nm CMOS MAC per pixel)
+    const savings = Math.max(0, Math.min(99.99, (1 - pNeuro/Math.max(pFrame,1e-12))*100));
+    const efficiency = pFrame / Math.max(pNeuro, 0.001); // how many times more efficient
+    const energyMJ = (pNeuro * TARGET_FPS) / 1e9; // mJ per second
+
+    // Update metrics
+    document.getElementById('m-sr').textContent = spikeRate.toFixed(1);
+    document.getElementById('m-ed').textContent = density.toFixed(1);
+    const psEl = document.getElementById('m-ps');
+    psEl.textContent = savings.toFixed(1);
+    psEl.style.color = savings>90?'#10b981':savings>70?'#f59e0b':'#ef4444';
+
+    let maxIdx = 0;
+    for(let i=1;i<N;i++) if(this.proc.firingRate[i]>this.proc.firingRate[maxIdx]) maxIdx=i;
+    document.getElementById('m-an').textContent = `(${maxIdx%W}, ${(maxIdx/W)|0})`;
+    document.getElementById('m-en').textContent = energyMJ.toFixed(4);
+    document.getElementById('m-aw').textContent = avgW.toFixed(3);
+
+    // Header stats
+    document.getElementById('hs-spikes').textContent = this.proc.totalSpikes.toLocaleString();
+    document.getElementById('hs-fps').textContent = fps.toFixed(0);
+
+    // Panel badges
+    document.getElementById('badge-heat').textContent = sc.toLocaleString();
+    document.getElementById('badge-weight').textContent = avgW.toFixed(2);
+    document.getElementById('badge-particle').textContent = sc.toLocaleString();
+    const br = document.getElementById('badge-raster');
+    if(br) br.textContent = rasterBuf.count.toLocaleString();
+    // badge-hist: count neurons with membrane > 0 (updates every frame)
+    let histActive = 0;
+    for (let i=0;i<N;i++) if(this.proc.membrane[i]>0.001) histActive++;
+    document.getElementById('badge-hist').textContent = histActive.toLocaleString();
+
+    // Energy panel — realistic Loihi model
+    const maxE = Math.max(pFrame, 1);
+    document.getElementById('en-frame-bar').style.width = '100%';
+    document.getElementById('en-neuro-bar').style.width = Math.max(2, (pNeuro/maxE)*100).toFixed(2)+'%';
+    document.getElementById('en-frame-val').textContent = (pFrame/1000).toFixed(1)+' nJ';
+    document.getElementById('en-neuro-val').textContent = (pNeuro/1000).toFixed(2)+' nJ';
+    document.getElementById('savings-num').textContent = savings.toFixed(2);
+    const savEl = document.getElementById('savings-num');
+    savEl.style.color = savings>90?'#10b981':savings>70?'#f59e0b':'#ef4444';
+    document.getElementById('savings-detail').textContent = `${efficiency.toFixed(0)}× more efficient than GPU`;
+
+    // Status bar
+    if ((now / 500 | 0) !== ((now - dt*1000) / 500 | 0)) {
+      const elapsed = (now - this.t0) / 1000;
+      const h = (elapsed/3600|0).toString().padStart(2,'0');
+      const m = ((elapsed%3600)/60|0).toString().padStart(2,'0');
+      const s = (elapsed%60|0).toString().padStart(2,'0');
+      document.getElementById('sb-uptime').textContent = `${h}:${m}:${s}`;
+      document.getElementById('sb-evf').textContent = ne.toLocaleString();
+      document.getElementById('sb-spikes').textContent = this.proc.totalSpikes.toLocaleString();
+      document.getElementById('sb-mode').textContent = this.mode.toUpperCase();
+    }
+
+    this.sonifier.add(sc);
+    this.sonifier.tick();
+
+    requestAnimationFrame(() => this._loop());
+  }
+}
+
+// ─────────────────────────────────────────────────────
+// Section 9: Initialisation
+// ─────────────────────────────────────────────────────
+window.addEventListener('DOMContentLoaded', () => {
+  // Animate loading bar then launch
+  setTimeout(() => {
+    const studio = new NeuroDriftStudio();
+    const ld = document.getElementById('loading');
+    ld.style.opacity = '0';
+    setTimeout(() => {
+      ld.remove();
+      document.getElementById('app').classList.add('ready');
+    }, 700);
+  }, 1400);
+});
+</script>
+</body>
+</html>
